@@ -57,8 +57,9 @@ Remplacez ensuite `REPLACE_WITH_AWS_ACCOUNT_ID` par votre account id AWS dans :
 ## Configuration GitHub (une fois)
 
 Créez deux [environnements GitHub](../../settings/environments) `dev` et
-`prod` sur le repo, et dans chacun ajoutez deux **secrets** (ce sont de vraies
-clés d'accès AWS, à ne jamais commiter ni logger) :
+`prod` sur le repo, et dans chacun ajoutez trois **secrets** (à ne jamais commiter ni logger).
+Ils vont dans **Environment secrets**, pas dans "Environment variables" : le
+workflow les lit via `secrets.*`, une variable du même nom serait ignorée.
 
 | Environnement | Secret                  | Valeur                                      |
 | ------------- | ----------------------- | ------------------------------------------- |
@@ -66,6 +67,17 @@ clés d'accès AWS, à ne jamais commiter ni logger) :
 | `dev`         | `AWS_SECRET_ACCESS_KEY` | sortie `deploy_user_dev_secret_access_key`  |
 | `prod`        | `AWS_ACCESS_KEY_ID`     | sortie `deploy_user_prod_access_key_id`     |
 | `prod`        | `AWS_SECRET_ACCESS_KEY` | sortie `deploy_user_prod_secret_access_key` |
+| `dev`         | `ADMIN_CODE`            | code admin choisi pour `dev`                |
+| `prod`        | `ADMIN_CODE`            | code admin choisi pour `prod`               |
+
+`ADMIN_CODE` est le code demandé par la page `/admin` pour saisir les
+résultats. Le workflow le passe à Terraform (`TF_VAR_admin_code`), qui le
+pose sur la Lambda. **Sans ce secret, la saisie des résultats est refusée**
+(l'API ne laisse rien passer quand la variable est vide). Pour le changer :
+modifier le secret puis relancer un déploiement. Un secret GitHub ne se
+relit pas : en cas d'oubli, en redéfinir un. Exemple de génération :
+`openssl rand -hex 6`. En local, le code est `admin` par défaut (voir le
+`README.md` racine).
 
 Pour `prod`, ajoutez idéalement une règle de protection (reviewers requis)
 sur l'environnement GitHub, pour valider manuellement chaque déploiement
@@ -94,8 +106,9 @@ est câblé ici.
 
 Premier déploiement d'un environnement : la table DynamoDB est vide. Lancez
 manuellement le workflow **Seed DynamoDB** (`workflow_dispatch` dans l'onglet
-Actions) pour charger la compétition, les 26 journées, les joueurs et les
-pronostics de démo (`apps/back-oh-rugby/src/scripts/seed.ts`).
+Actions) pour charger la compétition, les 26 journées et les joueurs
+(`apps/back-oh-rugby/src/scripts/seed.ts` ; la liste de pronostics de seed est
+vide).
 
 Comment ça marche concrètement : le script construit un item DynamoDB par
 compétition/journée/joueur/pronostic de démo, puis les écrit par lots de 25
@@ -103,9 +116,11 @@ compétition/journée/joueur/pronostic de démo, puis les écrit par lots de 25
 `PutRequest`. **Un `PutRequest` remplace intégralement l'item existant à la
 même clé (`PK`/`SK`)** — ce n'est pas un _merge_ : si l'item existe déjà, ses
 attributs précédents sont perdus, pas fusionnés avec les nouveaux. C'est ce
-qui rend le seed **destructif** : relancé sur une table qui contient déjà de
-vrais pronostics de joueurs, il les écrase silencieusement par les données de
-démo, sans avertissement ni confirmation.
+qui rend le seed **destructif** : relancé sur une table déjà utilisée, il
+réécrit chaque journée, ce qui **efface tous les résultats saisis** (imbriqués
+dans l'item journée), et réécrit chaque joueur — sans avertissement ni
+confirmation. Les pronostics ne sont pas écrasés tant que la liste de
+pronostics de seed reste vide.
 
 `prod` contient désormais de vraies données de joueurs. Deux garde-fous
 distincts protègent contre une perte accidentelle, à deux niveaux différents :

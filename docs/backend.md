@@ -4,7 +4,7 @@ Ce document explique **comment** l'API a été construite et **pourquoi**, à un
 
 ## En bref
 
-Une seule app Express (`createApp()`) tourne indifféremment en local (`app.listen`) et sur AWS Lambda (enveloppée par `serverless-http`) — un bug de bundling a d'ailleurs empêché ça de marcher au premier déploiement (cas d'école, détaillé plus bas). La persistance DynamoDB suit un design single-table volontairement simple : pas de GSI, pas d'entité `Match` séparée (les matchs sont imbriqués dans `Matchday`), le classement est recalculé à la demande plutôt que stocké. Toute la logique métier (statut d'une journée, barème de points, verrouillage de la saisie) vit dans une couche pure (`src/domain/scoring.ts`) sans dépendance AWS, et est **revalidée côté serveur** à chaque écriture — jamais fait confiance au client. L'authentification est volontairement minimale ("fake auth" par code statique), et la route d'enregistrement des résultats (`/admin`) n'a **aucune** protection, même pas ce code — c'est la dette de sécurité la plus visible du projet. Seul `scoring.ts` est couvert par des tests.
+Une seule app Express (`createApp()`) tourne indifféremment en local (`app.listen`) et sur AWS Lambda (enveloppée par `serverless-http`) — un bug de bundling a d'ailleurs empêché ça de marcher au premier déploiement (cas d'école, détaillé plus bas). La persistance DynamoDB suit un design single-table volontairement simple : pas de GSI, pas d'entité `Match` séparée (les matchs sont imbriqués dans `Matchday`), le classement est recalculé à la demande plutôt que stocké. Toute la logique métier (statut d'une journée, barème de points, verrouillage de la saisie) vit dans des fonctions pures sans dépendance AWS (`@org/models` pour le statut et le barème, partagés avec le front ; `src/domain/scoring.ts` pour le classement), et est **revalidée côté serveur** à chaque écriture — jamais fait confiance au client. L'authentification est volontairement minimale : un code statique par joueur pour lire et écrire ses pronostics, et un code admin partagé (`ADMIN_CODE`) pour saisir les résultats. `scoring.ts` a des tests unitaires, et `app.spec.ts` teste les contrôles d'accès des routes.
 
 ## Architecture générale : un seul Express, deux façons de le démarrer
 
@@ -34,6 +34,10 @@ Après le premier déploiement, chaque requête sur `dev` échouait avec `Runtim
 
 Le même commit a aussi corrigé la détection "suis-je en local ou sur Lambda ?". L'idiome classique `require.main === module` (« ce fichier est-il le point d'entrée du process, ou un import ? ») ne fonctionne pas ici car le runtime Node de Lambda charge le bundle CommonJS via un `import()` dynamique, ce qui fait que Node le considère comme la racine de son propre graphe de require — la condition était donc toujours vraie, y compris en Lambda, et démarrait un `app.listen()` inutile (et bloquant) à chaque cold start. La correction retenue teste `AWS_LAMBDA_FUNCTION_NAME`, une variable d'environnement uniquement présente dans un vrai environnement d'exécution Lambda — un signal fiable là où l'idiome générique ne l'était pas.
 
+### Version de l'API (`GET /api/health`)
+
+`GET /api/health` renvoie `{ "status": "ok", "version": "x.y.z" }`. La version est `APP_VERSION` de `@org/models`, lue dans le champ `version` du `package.json` racine : la même que celle affichée par le frontend. Front et back étant déployés séparément, comparer les deux permet de vérifier qu'ils sont à jour l'un par rapport à l'autre. Règles de montée de version : `AGENTS.md`, section Versioning. Testé dans `app.spec.ts`.
+
 ## Persistance — DynamoDB en single-table design
 
 ### Le principe
@@ -51,7 +55,7 @@ Les clés réellement utilisées (`src/dynamodb/keys.ts`) :
 | Player      | `PLAYER#{id}`       | `META`           |
 | Prediction  | `PLAYER#{playerId}` | `PRED#{matchId}` |
 
-> **Divergence avec `SPEC.md`** : la spec décrit un schéma plus élaboré (`Matchday` sous `PK = COMP#{compId}` / `SK = MATCHDAY#{id}`, une entité `Match` séparée avec ses propres clés, deux GSI `MatchdayIndex`/`MatchPredictionsIndex`, et une SK de prédiction `PRED#MATCH#{matchId}`). Le code implémenté est plus simple : `Matchday` a sa propre partition indépendante de la compétition (`PK = MATCHDAY#{id}`), les matchs sont **imbriqués** dans l'objet `Matchday` (pas d'entité séparée), il n'y a **aucun GSI**, et la SK de prédiction est `PRED#{matchId}` (sans le segment `MATCH#`). Le fichier `infra/terraform/README.md` documente déjà cette décision ("pas de GSI ... les matchs sont stockés imbriqués") mais `SPEC.md` n'a pas été mis à jour pour refléter le schéma de clés final — à corriger si vous voulez que la spec reste une source de vérité.
+> Une première esquisse de la spec prévoyait un schéma plus élaboré (entité `Match` séparée, deux GSI, `Matchday` sous la partition de la compétition). Le code a retenu le schéma plus simple ci-dessus, et `SPEC.md` a été aligné dessus.
 
 ### Pourquoi pas de GSI (Global Secondary Index) ?
 
@@ -77,13 +81,21 @@ Un détail de sécurité mérite d'être noté : `player.repository.ts` stocke u
 
 ## Logique métier — `src/domain/scoring.ts`
 
-C'est la seule couche qui contient des règles métier ; elle ne connaît ni Express ni DynamoDB (pas d'import AWS), ce qui la rend testable en isolation (`scoring.spec.ts`, exécuté avec Vitest sans rien démarrer).
+Avec `@org/models` (statut de journée et barème, partagés avec le front), c'est la seule couche qui contient des règles métier ; elle ne connaît ni Express ni DynamoDB (pas d'import AWS), ce qui la rend testable en isolation (`scoring.spec.ts`, exécuté avec Vitest sans rien démarrer).
 
 ### Statut d'une journée (`getMatchdayStatus`)
 
-Calcule si une journée est `UPCOMING`, `ACTIVE` ou `LOCKED` à partir de sa date de match et de l'heure courante : active du lundi 00:00 de la semaine du match jusqu'au samedi 14:00 (commit `dc6b248`, qui a déplacé la deadline de saisie au samedi après-midi). C'est une fonction pure — pas d'accès disque ni réseau — ce qui permet de tester des dates arbitraires (`scoring.spec.ts` teste `2099-01-04` pour UPCOMING et `2000-01-02` pour LOCKED) sans avoir à mocker `Date.now()`.
+Calcule si une journée est `UPCOMING`, `ACTIVE` ou `LOCKED` à partir de sa date de match et de l'heure courante : active du lundi 00:00 de la semaine du match jusqu'au samedi 14:00, **heure de Paris** (commit `dc6b248` pour le passage au samedi midi, puis `f146686` pour 14h).
+
+La fonction vit dans `packages/shared/models/src/lib/matchday-status.ts`, et le frontend utilise **la même** : il n'y a plus deux implémentations susceptibles de diverger.
+
+**Pourquoi un fuseau explicite** : l'ancienne version utilisait `setHours()`, donc l'heure locale de la machine qui exécute le code. Sur la Lambda (UTC, aucune variable `TZ`), la deadline tombait à 14:00 UTC, soit 15h à Paris en hiver et 16h en été, alors que le navigateur verrouillait à 14h : pendant 1 à 2 h, l'UI affichait la journée verrouillée mais l'API acceptait encore les pronostics. Désormais, la date de la journée (`AAAA-MM-JJ`) est lue comme une date calendaire, et les bornes (lundi 00:00, samedi 14:00) sont converties en instants UTC avec le décalage réel de `Europe/Paris` à cette date (via `Intl.DateTimeFormat`, sans dépendance), heure d'été comprise. Le résultat est identique quel que soit le fuseau de la machine.
+
+C'est une fonction pure : elle accepte un paramètre `now` optionnel, ce qui permet de tester des instants précis sans mocker `Date.now()`. `scoring.spec.ts` vérifie les bornes à la seconde près en hiver (13:00 UTC), en été (12:00 UTC) et juste après le changement d'heure d'automne ; la suite passe sous `TZ=UTC`, `Europe/Paris`, `America/Los_Angeles` et `Asia/Tokyo`.
 
 ### Barème de points (`scorePrediction`)
+
+Comme le statut, la fonction vit dans `@org/models` (`packages/shared/models/src/lib/scoring.ts`) et le frontend appelle la même.
 
 ```ts
 const outcomePoints = match.result.outcome === MatchOutcome.DRAW ? 4 : 3;
@@ -95,7 +107,16 @@ Cette règle est cohérente avec le tableau "Barème de Scoring des Pronostics" 
 
 ### Classement (`buildRanking`)
 
-Additionne, pour chaque joueur, les points de tous ses pronostics sur l'ensemble des journées demandées, trie par points décroissants, puis assigne un rang (`index + 1` après tri). Un joueur sans pronostic sur un match — ou sans aucun pronostic du tout — reste dans le classement avec 0 point plutôt que d'en être exclu (testé explicitement dans `scoring.spec.ts`) : c'est une règle produit volontaire (SPEC.md : "un joueur est quand même classé même s'il n'a pas pronostiqué tous les matchs"), implémentée en traitant une prédiction manquante comme un `scorePrediction` de 0 plutôt qu'en filtrant les joueurs en amont. Le classement est **recalculé à chaque requête** (`GET /api/ranking`), jamais stocké — cohérent avec la décision "pas de matérialisation" documentée dans `infra/terraform/README.md` : à l'échelle V1 (quelques joueurs, 182 matchs sur la saison), le recalcul complet est trivial en coût, et évite d'avoir à maintenir un mécanisme de mise à jour incrémentale (que faire quand un résultat est corrigé après coup ?).
+Additionne, pour chaque joueur, les points de tous ses pronostics sur l'ensemble des journées demandées, trie par points décroissants, puis assigne un rang (`index + 1` après tri) — deux joueurs à égalité de points reçoivent donc des rangs différents, départagés arbitrairement par l'ordre des joueurs (règle d'égalité encore à définir, voir `SPEC.md`). Un joueur sans pronostic sur un match — ou sans aucun pronostic du tout — reste dans le classement avec 0 point plutôt que d'en être exclu (testé explicitement dans `scoring.spec.ts`) : c'est une règle produit volontaire (SPEC.md : "un joueur est quand même classé même s'il n'a pas pronostiqué tous les matchs"), implémentée en traitant une prédiction manquante comme un `scorePrediction` de 0 plutôt qu'en filtrant les joueurs en amont. Le classement est **recalculé à chaque requête** (`GET /api/ranking`), jamais stocké — cohérent avec la décision "pas de matérialisation" documentée dans `infra/terraform/README.md` : à l'échelle V1 (quelques joueurs, 182 matchs sur la saison), le recalcul complet est trivial en coût, et évite d'avoir à maintenir un mécanisme de mise à jour incrémentale (que faire quand un résultat est corrigé après coup ?).
+
+### Stats des joueurs (`buildPlayerStats`, `src/domain/stats.ts`)
+
+`GET /api/stats?competitionId=` renvoie, pour chaque joueur (`PlayerStats` dans `@org/models`) : nombre de pronostics notés, issues trouvées, nuls bien vus, points de bonus, journées gagnées et meilleure journée. Affichées sous le classement général (voir `docs/frontend.md`).
+
+- Seuls les matchs **qui ont un résultat** comptent : comme pour le classement, aucun pronostic d'une journée encore ouverte ne transparaît.
+- Les points viennent de `scoreBreakdown` (`@org/models`), qui découpe le barème en points d'issue et points de bonus ; `scorePrediction` en est la somme. Le barème n'existe donc toujours qu'à un seul endroit.
+- Une journée est « gagnée » par tous les joueurs à égalité au meilleur score, et par personne si ce meilleur score est 0.
+- Calculées à la demande, jamais stockées, pour la même raison que le classement. Testées dans `stats.spec.ts`.
 
 ## Verrouillage serveur et "fake auth"
 
@@ -110,13 +131,24 @@ Le commit `4c725db` a introduit un système de "fake auth" : chaque joueur a un 
 **Ce que ça garantit** : un obstacle basique contre "je pronostique à la place d'un ami pour rigoler", suffisant pour un petit groupe de confiance.
 **Ce que ça ne garantit pas** : ce n'est pas un mot de passe changeable, pas de hash (le code est comparé en clair après lecture DynamoDB), pas de session/token — chaque écriture renvoie le `code` en clair dans le body de la requête. Un `code` intercepté ou deviné donne un accès total et permanent à l'identité du joueur, sans expiration ni révocation possible autrement qu'en changeant le `code` en base. C'est un choix assumé pour la V1 (voir `SPEC.md`, "authentification réelle" listée en "Hors Périmètre Immédiat"), pas un oubli — mais toute évolution vers une exposition plus large que le groupe d'amis initial devrait remplacer ce mécanisme avant d'ouvrir l'accès plus largement.
 
-### `PUT /api/matches/:matchId/result` (`/admin`, commit `12a10a0`) : aucune protection
+### `PUT /api/matches/:matchId/result` (`/admin`) : code admin partagé
 
-Cette route enregistre le résultat réel d'un match (issue + bonus obtenus), consommé ensuite par `scorePrediction`. Le commentaire au-dessus dans `app.ts` est direct : _"No auth on this route: consistent with the rest of the MVP (no auth anywhere yet). Anyone with the app URL can record a match result."_ Contrairement à `PUT /api/predictions/:matchId`, il n'y a même pas de vérification de `code` ici — n'importe qui connaissant l'URL de l'API peut falsifier n'importe quel résultat de match, donc influencer le classement de tout le monde. C'est une dette de sécurité volontairement non traitée pour l'instant (page `/admin` non protégée côté front non plus), à corriger avant toute ouverture au-delà du cercle de confiance initial.
+Cette route enregistre le résultat réel d'un match (issue + bonus obtenus), consommé ensuite par `scorePrediction`. Elle a longtemps été totalement ouverte (n'importe qui connaissant l'URL de l'API pouvait fausser le classement de tout le monde). Elle exige maintenant :
+
+- l'en-tête `X-Admin-Code`, comparé à la variable d'environnement `ADMIN_CODE` de la Lambda (comparaison à temps constant). **Fail closed** : si `ADMIN_CODE` n'est pas défini, aucun résultat ne peut être saisi ;
+- une journée déjà commencée : un résultat pour une journée `UPCOMING` est refusé (409).
+
+`POST /api/auth/admin` permet à la page `/admin` de vérifier le code avant de l'enregistrer dans le navigateur.
+
+**D'où vient `ADMIN_CODE`** : du secret GitHub `ADMIN_CODE` de l'environnement (`dev` / `prod`), passé à Terraform par `TF_VAR_admin_code` dans `deploy.yml`, puis posé sur la Lambda (`modules/lambda`). Il n'est jamais versionné. Il doit être rangé dans les **Environment secrets** (pas les variables) et n'est pris en compte qu'au déploiement suivant (procédure : `README.md`, "Code de la page `/admin`"). En local, `npm run serve:back:local` utilise `admin` par défaut (surchargeable : `ADMIN_CODE=xxx npm run serve:back:local`). Même niveau de garantie que le code joueur : un frein, pas une authentification forte (code partagé, sans expiration).
+
+### `GET /api/predictions` : uniquement ses propres pronostics
+
+La lecture des pronostics exige l'en-tête `X-Player-Code` du joueur demandé. Sans ça, n'importe qui pouvait lire les pronostics d'un autre joueur avant la deadline et les recopier. Le code passe dans un en-tête plutôt que dans l'URL pour ne pas apparaître dans les logs d'accès.
 
 ## Données de démo et seed
 
-Les données de démonstration (`src/data/matchdays.seed.ts`, `players.seed.ts`, `predictions.seed.ts`) contiennent la compétition TOP 14, ses 26 journées de 7 matchs (calendrier réel 2026-2027, reset par le commit `de2bf41`), des joueurs et des pronostics d'exemple. Elles sont utilisées de deux façons distinctes :
+Les données de seed (`src/data/matchdays.seed.ts`, `players.seed.ts`, `predictions.seed.ts`) contiennent la compétition TOP 14, ses 26 journées de 7 matchs (calendrier réel 2026-2027, reset par le commit `de2bf41`, sans aucun résultat), les joueurs réels avec leur code d'accès, et aucun pronostic (`MOCK_PREDICTIONS = []`). Les codes joueurs sont donc versionnés en clair dans le dépôt. Elles sont utilisées de deux façons distinctes :
 
 - **En développement local sans DynamoDB configuré** : rien ne les charge automatiquement dans une base — elles servent de source pour le seed. Pour tester l'API localement, il faut soit pointer `DYNAMODB_ENDPOINT` vers une instance DynamoDB Local et lancer le seed dessus (voir ci-dessous), soit cibler l'environnement `dev` réel.
 - **Seed d'un environnement réel** (`src/scripts/seed.ts`, exécuté via `npm run seed:dynamodb` ou le workflow GitHub Actions `seed-dynamodb.yml`) : écrit tous les items en base par lots de 25 (`BatchWriteItem`).
@@ -154,19 +186,22 @@ Pour un vrai backend local (au lieu de pointer le front sur l'environnement `dev
 
 Aucun de ces trois process (DynamoDB Local, l'API, le seed) n'est démarré automatiquement par `nx run back-oh-rugby:serve` : c'est un choix cohérent avec le reste du repo (voir README, "Démarrage local") où chaque service se lance dans son propre terminal, plutôt qu'un unique script qui orchestrerait tout et masquerait ce qui tourne réellement.
 
-**Le seed n'est pas idempotent au sens strict, mais il est sans risque à rejouer sur une table vide** : chaque `PutItem` remplace intégralement l'item existant à la même clé (comportement standard de `PutCommand`, pas un _merge_). Concrètement, cela veut dire que relancer le seed sur un environnement où de vrais joueurs ont déjà saisi des pronostics **écrase ces pronostics** avec les données de démo. `prod` contenant désormais de vraies données, deux garde-fous empêchent maintenant ce scénario plutôt que de se contenter de l'avertissement en commentaire : le workflow `seed-dynamodb.yml` ne propose plus `prod` comme cible, et la table `prod` a `prevent_destroy = true` côté Terraform. Détail complet dans `infra/terraform/README.md`.
+**Le seed n'est pas idempotent au sens strict, mais il est sans risque à rejouer sur une table vide** : chaque `PutItem` remplace intégralement l'item existant à la même clé (comportement standard de `PutCommand`, pas un _merge_). Concrètement, relancer le seed sur un environnement déjà utilisé **réécrit les items journée, donc efface tous les résultats saisis** (ils sont imbriqués dans l'item `Matchday`), et réécrit les items joueur (nom et code). Les pronostics existants ne sont pas touchés tant que `MOCK_PREDICTIONS` reste vide. Par ailleurs, `BatchWriteItem` peut renvoyer des `UnprocessedItems` que le script ne rejoue pas. `prod` contenant désormais de vraies données, deux garde-fous empêchent maintenant ce scénario plutôt que de se contenter de l'avertissement en commentaire : le workflow `seed-dynamodb.yml` ne propose plus `prod` comme cible, et la table `prod` a `prevent_destroy = true` côté Terraform. Détail complet dans `infra/terraform/README.md`.
 
 ## Tests
 
-Seule la couche `src/domain/scoring.ts` a des tests unitaires (`scoring.spec.ts`, Vitest) : statut de journée, calcul de points par pronostic (issue correcte/incorrecte, nul, bonus valides seulement si l'issue est correcte), construction et tri du classement, y compris le cas d'un joueur sans pronostic. C'est un choix de périmètre cohérent avec le principe "logique métier testable sans AWS" énoncé dans `SPEC.md` : cette couche ne dépend d'aucun SDK, donc aucun mock n'est nécessaire pour la tester.
+Seule la logique métier a des tests unitaires (`src/domain/scoring.spec.ts`, Vitest), qui couvre aussi les fonctions partagées de `@org/models` : statut de journée, calcul de points par pronostic (issue correcte/incorrecte, nul, bonus valides seulement si l'issue est correcte), construction et tri du classement, y compris le cas d'un joueur sans pronostic. C'est un choix de périmètre cohérent avec le principe "logique métier testable sans AWS" énoncé dans `SPEC.md` : cette couche ne dépend d'aucun SDK, donc aucun mock n'est nécessaire pour la tester.
 
-**Ce qui n'est pas testé** (assumé dans `TODO.md`) : aucun test d'intégration des routes Express (validation d'entrée, codes HTTP retournés, verrouillage effectif au niveau HTTP), ni des repositories DynamoDB. Le risque concret : une régression dans le branchement entre `app.ts` et `scoring.ts`/les repositories (mauvais paramètre passé, mauvaise gestion d'un cas 404/400) ne serait pas détectée par la suite de tests actuelle — seul un test manuel ou une régression en usage réel la révélerait, comme cela a été le cas pour le bug du handler Lambda (`a9d7435`), qui n'aurait pas été un test unitaire de toute façon (c'est un problème de configuration de build, pas de logique applicative) mais illustre qu'une bonne partie des risques réels de ce projet sont actuellement hors du filet de tests.
+`app.spec.ts` (supertest, repositories remplacés par des faux en mémoire) vérifie les contrôles d'accès au niveau HTTP : code admin sur la saisie des résultats, code joueur sur la lecture des pronostics, refus d'un résultat pour une journée à venir.
+
+**Ce qui n'est pas testé** (assumé dans `TODO.md`) : le reste des routes (validation d'entrée, verrouillage des pronostics au niveau HTTP) et les repositories DynamoDB. Le risque concret : une régression dans le branchement entre `app.ts` et `scoring.ts`/les repositories (mauvais paramètre passé, mauvaise gestion d'un cas 404/400) ne serait pas détectée par la suite de tests actuelle — seul un test manuel ou une régression en usage réel la révélerait, comme cela a été le cas pour le bug du handler Lambda (`a9d7435`), qui n'aurait pas été un test unitaire de toute façon (c'est un problème de configuration de build, pas de logique applicative) mais illustre qu'une bonne partie des risques réels de ce projet sont actuellement hors du filet de tests.
 
 ## Dette connue / choix explicitement écartés
 
 - **Pas de GSI, pas d'entité `Match` séparée** — voir plus haut ; à revisiter seulement si un nouveau pattern de lecture apparaît (ex. "tous les pronostics sur un match donné", actuellement non exposé par l'API).
 - **CORS ouvert par défaut** (`ALLOWED_ORIGINS` non défini sur l'environnement `dev` déployé) — toutes origines acceptées ; à restreindre avant une exposition publique plus large (`infra/terraform/README.md`).
 - **Fake auth par code statique**, pas de vraie authentification — assumé pour un groupe d'amis, à remplacer avant toute ouverture plus large (voir ci-dessus).
-- **`/admin` (enregistrement des résultats) sans aucune protection**, même pas le code joueur — dette de sécurité la plus visible du projet actuellement (voir `docs/security.md` pour la vue d'ensemble sécurité et les pistes de correction).
+- **Code admin partagé** pour `/admin`, sans notion d'utilisateur admin ni de journal des modifications : quiconque connaît le code peut modifier n'importe quel résultat.
 - **Pas de tests d'intégration** des routes ni des repositories.
-- `packages/shared/models` contient encore `product.model.ts` (types `Product`/`ApiResponse`/`ProductFilter`), résidu du template Nx e-commerce initial (`shop`/`api` de démonstration), sans rapport avec OhRugby et non utilisé par le backend rugby — candidat à suppression si ce package sert uniquement à OhRugby désormais.
+- **Égalités non gérées au classement** (rangs différents pour un même total).
+- **Seed destructif pour les résultats** déjà saisis (voir "Données de démo et seed").

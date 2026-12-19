@@ -9,8 +9,8 @@ function matches(matchdayId: string, date: string, pairs: [string, string][]) {
   }));
 }
 
-// Calendrier réel TOP 14 2026-2027 (voir SPEC.md). Aucun résultat saisi :
-// le championnat n'a pas encore commencé.
+// Calendrier réel TOP 14 2026-2027 (voir SPEC.md), sans résultats : ceux-ci
+// sont saisis via /admin directement en base, jamais dans ce fichier.
 export const MOCK_MATCHDAYS: Matchday[] = [
   {
     id: 'md1',

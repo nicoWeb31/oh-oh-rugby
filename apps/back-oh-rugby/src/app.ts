@@ -1,15 +1,59 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
-import { MatchdayStatus, MatchOutcome, Prediction } from '@org/models';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import {
+  APP_VERSION,
+  getMatchdayStatus,
+  MatchdayStatus,
+  MatchOutcome,
+  Player,
+  Prediction,
+} from '@org/models';
 import * as competitionRepository from './repositories/competition.repository';
 import * as matchdayRepository from './repositories/matchday.repository';
 import * as playerRepository from './repositories/player.repository';
 import * as predictionRepository from './repositories/prediction.repository';
-import { buildRanking, getMatchdayStatus } from './domain/scoring';
+import { buildRanking } from './domain/scoring';
+import { buildPlayerStats } from './domain/stats';
 import { matchdayIdFromMatchId } from './dynamodb/keys';
 
 function requireString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+// Constant-time comparison (hashing first makes both buffers the same length,
+// which timingSafeEqual requires).
+function safeEqual(candidate: string, expected: string): boolean {
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(candidate), digest(expected));
+}
+
+// Admin access (recording match results) is a single shared code set through
+// the ADMIN_CODE environment variable. Fails closed: when the variable is not
+// set, nobody can record results.
+function isAdminCode(code: unknown): boolean {
+  const expected = process.env.ADMIN_CODE;
+  return (
+    Boolean(expected) &&
+    typeof code === 'string' &&
+    safeEqual(code, expected as string)
+  );
+}
+
+async function loadPredictionsByPlayer(
+  players: Player[],
+): Promise<Map<string, Prediction[]>> {
+  return new Map(
+    await Promise.all(
+      players.map(
+        async (player) =>
+          [
+            player.id,
+            await predictionRepository.getPredictionsByPlayer(player.id),
+          ] as const,
+      ),
+    ),
+  );
 }
 
 export function createApp() {
@@ -22,7 +66,7 @@ export function createApp() {
   app.use(cors({ origin: allowedOrigins?.length ? allowedOrigins : true }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', version: APP_VERSION });
   });
 
   app.get('/api/competitions/:id', async (req, res, next) => {
@@ -110,6 +154,17 @@ export function createApp() {
     }
   });
 
+  app.post('/api/auth/admin', (req, res) => {
+    if (!isAdminCode(req.body?.code)) {
+      res.status(401).json({ message: 'Code admin invalide.' });
+      return;
+    }
+    res.json({ status: 'ok' });
+  });
+
+  // A player can only read their own predictions: reading someone else's
+  // before the deadline would let them copy it. The code travels in a header
+  // rather than the query string so it doesn't end up in access logs.
   app.get('/api/predictions', async (req, res, next) => {
     try {
       const playerId =
@@ -118,6 +173,7 @@ export function createApp() {
         typeof req.query.matchdayId === 'string'
           ? req.query.matchdayId
           : undefined;
+      const code = requireString(req.get('X-Player-Code'));
 
       if (!playerId) {
         res.status(400).json({ message: 'Le paramètre playerId est requis.' });
@@ -125,6 +181,10 @@ export function createApp() {
       }
       if (!(await playerRepository.getPlayer(playerId))) {
         res.status(404).json({ message: 'Joueur introuvable.' });
+        return;
+      }
+      if (!code || !(await playerRepository.verifyCode(playerId, code))) {
+        res.status(401).json({ message: 'Code invalide.' });
         return;
       }
 
@@ -209,10 +269,14 @@ export function createApp() {
     }
   });
 
-  // No auth on this route: consistent with the rest of the MVP (no auth
-  // anywhere yet). Anyone with the app URL can record a match result.
+  // Requires the admin code (X-Admin-Code header, see isAdminCode).
   app.put('/api/matches/:matchId/result', async (req, res, next) => {
     try {
+      if (!isAdminCode(req.get('X-Admin-Code'))) {
+        res.status(401).json({ message: 'Code admin invalide.' });
+        return;
+      }
+
       const outcome = req.body?.outcome;
       const offensiveBonusAwarded = req.body?.offensiveBonusAwarded;
       const defensiveBonusAwarded = req.body?.defensiveBonusAwarded;
@@ -239,6 +303,12 @@ export function createApp() {
       );
       if (!matchday || !match) {
         res.status(404).json({ message: 'Match introuvable.' });
+        return;
+      }
+      if (getMatchdayStatus(matchday) === MatchdayStatus.UPCOMING) {
+        res.status(409).json({
+          message: 'Impossible de saisir un résultat pour une journée à venir.',
+        });
         return;
       }
 
@@ -289,18 +359,40 @@ export function createApp() {
         matchdaysToScore = [matchday];
       }
 
-      const predictionsByPlayer = new Map(
-        await Promise.all(
-          players.map(
-            async (player) =>
-              [
-                player.id,
-                await predictionRepository.getPredictionsByPlayer(player.id),
-              ] as const,
-          ),
-        ),
-      );
+      const predictionsByPlayer = await loadPredictionsByPlayer(players);
       res.json(buildRanking(players, matchdaysToScore, predictionsByPlayer));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Aggregated over matches that already have a result, so no prediction on
+  // an open matchday can be inferred from it.
+  app.get('/api/stats', async (req, res, next) => {
+    try {
+      const competitionId =
+        typeof req.query.competitionId === 'string'
+          ? req.query.competitionId
+          : undefined;
+      if (!competitionId) {
+        res
+          .status(400)
+          .json({ message: 'Le paramètre competitionId est requis.' });
+        return;
+      }
+      const competition =
+        await competitionRepository.getCompetition(competitionId);
+      if (!competition) {
+        res.status(404).json({ message: 'Competition introuvable.' });
+        return;
+      }
+
+      const players = await playerRepository.listPlayers();
+      const matchdays = await matchdayRepository.getMatchdaysByIds(
+        competition.matchdayIds,
+      );
+      const predictionsByPlayer = await loadPredictionsByPlayer(players);
+      res.json(buildPlayerStats(players, matchdays, predictionsByPlayer));
     } catch (error) {
       next(error);
     }

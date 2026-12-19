@@ -74,6 +74,9 @@ resource "aws_lambda_function" "api" {
     variables = {
       NODE_ENV       = var.env == "prod" ? "production" : "development"
       DYNAMODB_TABLE = var.dynamodb_table_name
+      # Required by PUT /api/matches/:matchId/result. Left empty, the API
+      # refuses every result (fail closed).
+      ADMIN_CODE = var.admin_code
       # ALLOWED_ORIGINS intentionally unset for the MVP: Express then allows
       # every origin (see apps/back-oh-rugby/src/app.ts). Reinstate this once
       # the frontend origin is stable and CORS should be locked down.

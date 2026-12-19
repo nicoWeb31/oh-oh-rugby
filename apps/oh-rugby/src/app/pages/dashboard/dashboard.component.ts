@@ -50,7 +50,7 @@ import { FormatDatePipe } from '../../pipes/format-date.pipe';
         }
       </section>
 
-      <div class="quick-ranking">
+      <div class="quick-ranking card">
         <h3>CLASSEMENT GÉNÉRAL</h3>
         <table class="ranking-table">
           <thead>
@@ -85,131 +85,171 @@ import { FormatDatePipe } from '../../pipes/format-date.pipe';
       }
       .competition-banner {
         text-align: center;
-        border-bottom: 2px solid var(--gold);
-        padding-bottom: 1rem;
+        padding-bottom: 0.25rem;
       }
       .season {
-        font-size: 0.75rem;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        font-weight: 700;
         color: var(--gold);
         letter-spacing: 4px;
         text-transform: uppercase;
       }
       .competition-name {
-        font-size: 2.5rem;
-        font-weight: 900;
-        letter-spacing: 6px;
+        font-size: 2.75rem;
+        line-height: 1.05;
+        letter-spacing: 5px;
         margin: 0.25rem 0 0;
-        text-transform: uppercase;
       }
+
       .active-card {
-        border: 2px solid var(--gold);
-        padding: 1.5rem;
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--gold);
+        border-radius: var(--radius);
+        padding: 1.75rem 1.5rem;
         text-align: center;
-        background: rgba(232, 200, 74, 0.05);
+        background:
+          radial-gradient(
+            ellipse at top,
+            rgba(242, 207, 79, 0.16),
+            transparent 70%
+          ),
+          var(--surface);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
       }
       .active-badge {
         display: inline-block;
         background: var(--gold);
         color: var(--bg);
-        font-size: 0.7rem;
+        font-family: var(--font-display);
+        font-size: 0.8rem;
         font-weight: 900;
         letter-spacing: 3px;
-        padding: 2px 10px;
+        padding: 0.15rem 0.75rem;
+        border-radius: 999px;
         margin-bottom: 0.5rem;
       }
       .active-label {
-        font-size: 3rem;
+        font-family: var(--font-display);
+        font-size: 3.5rem;
         font-weight: 900;
         color: var(--gold);
         line-height: 1;
       }
       .active-hint {
-        font-size: 0.8rem;
-        color: var(--muted);
-        margin: 0.5rem 0 1.25rem;
+        font-size: 0.95rem;
+        color: var(--text-dim);
+        margin: 0.6rem 0 1.4rem;
       }
       .no-active {
-        border: 2px solid var(--muted);
-        padding: 1rem;
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius);
+        padding: 1.1rem;
         text-align: center;
-        color: var(--muted);
-        font-size: 0.75rem;
+        color: var(--text-dim);
+        font-family: var(--font-display);
+        font-size: 0.9rem;
+        font-weight: 700;
         letter-spacing: 3px;
       }
+
       .matchdays-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
-        gap: 0.5rem;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 0.6rem;
       }
       .md-card {
         display: flex;
         flex-direction: column;
         align-items: center;
-        border: 1px solid var(--muted);
-        padding: 0.5rem 0.25rem;
+        gap: 0.1rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 0.6rem 0.25rem;
         text-decoration: none;
         color: var(--text);
-        gap: 0.15rem;
-        transition: border-color 0.15s;
+        transition:
+          border-color 0.15s,
+          transform 0.15s;
       }
       .md-card:hover {
         border-color: var(--gold);
+        transform: translateY(-2px);
       }
       .md-card.active {
         border-color: var(--gold);
-        background: rgba(232, 200, 74, 0.08);
-      }
-      .md-card.locked {
-        opacity: 0.5;
+        background: var(--gold-soft);
       }
       .md-label {
-        font-size: 1rem;
+        font-family: var(--font-display);
+        font-size: 1.2rem;
         font-weight: 900;
       }
+      .md-card.locked .md-label {
+        color: var(--text-dim);
+      }
       .md-date {
-        font-size: 0.6rem;
+        font-size: 0.75rem;
         color: var(--muted);
       }
       .md-status {
-        font-size: 0.55rem;
-        letter-spacing: 1px;
+        font-family: var(--font-display);
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 1.5px;
         color: var(--muted);
       }
       .md-card.active .md-status {
         color: var(--gold);
       }
+
       .quick-ranking {
+        padding: 1.25rem;
       }
       .quick-ranking h3 {
-        font-size: 0.8rem;
-        letter-spacing: 4px;
+        font-size: 1rem;
+        letter-spacing: 3px;
         color: var(--gold);
         margin-bottom: 0.75rem;
       }
       .ranking-table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 1rem;
+        margin-bottom: 1.25rem;
       }
       .ranking-table th {
-        font-size: 0.65rem;
+        font-family: var(--font-display);
+        font-size: 0.75rem;
+        font-weight: 700;
         letter-spacing: 2px;
         color: var(--muted);
         text-align: left;
-        padding: 0.25rem 0.5rem;
+        padding: 0.35rem 0.5rem;
         border-bottom: 1px solid var(--border);
       }
+      .ranking-table th:last-child {
+        text-align: right;
+      }
       .ranking-table td {
-        padding: 0.5rem;
+        padding: 0.65rem 0.5rem;
         border-bottom: 1px solid var(--border);
-        font-size: 0.9rem;
+        font-size: 1rem;
+        font-weight: 500;
+      }
+      .ranking-table tr:last-child td {
+        border-bottom: none;
       }
       .ranking-table .rank {
         color: var(--gold);
+        font-family: var(--font-display);
         font-weight: 900;
         width: 2rem;
       }
       .ranking-table .points {
+        font-family: var(--font-display);
+        font-size: 1.15rem;
         font-weight: 900;
         text-align: right;
         font-variant-numeric: tabular-nums;

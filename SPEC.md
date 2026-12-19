@@ -11,7 +11,7 @@ Le principe de base :
 - pour chaque journée, les joueurs saisissent leurs pronostics match par match ;
 - un classement est calculé à partir des points gagnés sur chaque pronostic.
 
-Le frontend est alimenté par l'API locale. Les données de démonstration sont hébergées temporairement dans l'API ; la cible de persistance reste DynamoDB pour le déploiement AWS.
+Le frontend est alimenté par l'API Express, qui persiste les données dans DynamoDB (DynamoDB Local en développement, une table par environnement sur AWS). L'application est en production depuis le début de la saison 2026-2027, avec de vrais joueurs.
 
 ## Vision Produit
 
@@ -47,7 +47,7 @@ L'application doit permettre de :
 
 - Les matchs d'une journée sont joués le week-end.
 - Une journée devient active le lundi matin de la semaine de ses matchs.
-- Une journée cesse d'être active le samedi à 14h de la date de ses matchs.
+- Une journée cesse d'être active le samedi à 14h (heure de Paris) de la date de ses matchs.
 - Un pronostic ne peut être saisi ou modifié que pendant cette fenêtre active.
 - En dehors de cette période, la journée est visible mais verrouillée pour la saisie.
 - Pendant la période active, un joueur peut modifier ses pronostics autant de fois qu'il le souhaite.
@@ -65,7 +65,11 @@ Le système de points réel du TOP 14 est le suivant :
 ## Questions Métier Ouvertes
 
 - Le barème lié aux scores exacts, prévu dans une itération ultérieure, reste à définir.
-- Le détail de la saisie des bonus dans l'interface (par équipe ou sous une forme simplifiée) reste à préciser.
+- Règle d'égalité au classement : aujourd'hui deux joueurs à égalité de points reçoivent des rangs différents (départage arbitraire par l'ordre des joueurs). Rang partagé ou critère de départage à définir.
+
+Décidé :
+
+- **Saisie des bonus sous forme simplifiée** : un seul booléen par bonus et par match (`offensiveBonusPredicted` / `defensiveBonusPredicted` côté pronostic, `offensiveBonusAwarded` / `defensiveBonusAwarded` côté résultat), sans préciser quelle équipe l'obtient.
 
 ## Questions Techniques Ouvertes
 
@@ -74,11 +78,12 @@ Décisions prises pour le déploiement de l'environnement `dev` (détail et just
 - **Accès DynamoDB** : table unique sans GSI. Les matchs sont imbriqués dans l'item `Matchday` (jamais lus indépendamment) et le `matchdayId` d'un `matchId` se dérive de son préfixe (`mdX-mY`), ce qui couvre tous les accès actuels via `PK`/`SK` seuls.
 - **Classement** : calculé à la demande à chaque requête, pas matérialisé — l'échelle V1 (quelques joueurs) rend cela trivial.
 - **CORS ouvert (MVP)** : `ALLOWED_ORIGINS` n'est pour l'instant pas défini sur le Lambda déployé, donc toutes les origines sont autorisées (comportement déjà en place pour le développement local). À restreindre au domaine CloudFront réel avant une exposition plus large.
+- **Identification des joueurs (V1)** : un code statique par joueur, vérifié par `POST /api/auth/verify` et revérifié côté serveur à chaque écriture de pronostic. Ce n'est pas une vraie authentification (voir `docs/security.md`).
 - **Modules Terraform** : modules internes (`infra/terraform/modules/*`), pas de registry communautaire.
 
 Toujours ouvert :
 
-- Quel mécanisme d'authentification sera introduit après la V1 et comment l'identité du joueur sera-t-elle propagée à l'API ?
+- Quel mécanisme d'authentification remplacera les codes statiques (joueurs et admin) après la V1 ?
 - Quel domaine public et quelle stratégie de certificats SSL utiliser ? En attendant, `dev` et `prod` sont servis sur le domaine par défaut `*.cloudfront.net`.
 
 ## Fonctionnalités V1
@@ -110,53 +115,65 @@ Toujours ouvert :
 - afficher un classement par journée ;
 - afficher un classement global cumulé.
 
+## 4. Saisie des résultats
+
+- une page `/admin` permet de saisir le résultat d'un match (issue + bonus offensif / défensif obtenus) ;
+- le classement est recalculé à partir de ces résultats ;
+- la saisie exige un code admin partagé (variable `ADMIN_CODE` de la Lambda, jamais versionnée) ;
+- un résultat ne peut pas être saisi pour une journée à venir.
+
 ## Hors Périmètre Immédiat
 
-- authentification réelle ;
-- gestion d'administration complète ;
+- authentification réelle (la V1 se contente d'un code statique par joueur) ;
+- gestion d'administration complète (au-delà de la saisie des résultats) ;
 - saisie des scores exacts ;
-- import automatique de résultats officiels ;
-- pipeline CI/CD automatisé (déploiements manuels dans un premier temps).
+- import automatique de résultats officiels.
 
 ## Modèle de données de démonstration
 
-Les entités suivantes sont partagées par le frontend et l'API. En local, les données de démonstration sont stockées dans `apps/back-oh-rugby/src/data/`, et non dans le frontend.
+Les entités suivantes sont partagées par le frontend et l'API (`packages/shared/models/src/lib/rugby.models.ts`). Les données servant à initialiser une table (compétition, calendrier, joueurs) sont dans `apps/back-oh-rugby/src/data/`, et non dans le frontend.
 
 - `Competition`
   - `id`
   - `name`
+  - `season`
   - `matchdayIds`
-  - `status`
+  - `status` (`active` | `finished`)
 
 - `Matchday`
-  - `id`
-  - `label`
-  - `date`
+  - `id` (ex. `md7`)
+  - `label` (ex. `J7`)
+  - `date` (date ISO `AAAA-MM-JJ` du samedi de la journée)
   - `matches`
 
-- `Match`
-  - `id`
+- `Match` (imbriqué dans `Matchday`)
+  - `id` (`{matchdayId}-m{n}`, ex. `md7-m3`)
   - `homeTeam`
   - `awayTeam`
   - `scheduledAt`
-  - `status`
+  - `result?` (`MatchResult`, absent tant que le résultat n'est pas saisi)
+
+- `MatchResult`
+  - `outcome` (`HOME` | `DRAW` | `AWAY`)
+  - `offensiveBonusAwarded`
+  - `defensiveBonusAwarded`
 
 - `Player`
   - `id`
   - `displayName`
+  - (le `code` d'accès est stocké sur le même item DynamoDB mais n'est jamais renvoyé par l'API)
 
 - `Prediction`
   - `id`
   - `playerId`
   - `matchId`
-  - `outcome`
-  - `homeOffensiveBonusPredicted`
-  - `awayOffensiveBonusPredicted`
-  - `homeDefensiveBonusPredicted`
-  - `awayDefensiveBonusPredicted`
+  - `outcome` (`HOME` | `DRAW` | `AWAY`)
+  - `offensiveBonusPredicted`
+  - `defensiveBonusPredicted`
 
-- `RankingEntry`
+- `RankingEntry` (calculé à la demande, jamais stocké)
   - `playerId`
+  - `displayName`
   - `points`
   - `rank`
 
@@ -231,7 +248,7 @@ Les entités suivantes sont partagées par le frontend et l'API. En local, les d
 | Région cible   | `eu-west-3` (Paris)                           |
 | Environnements | `dev` et `prod`                               |
 
-La cible AWS est une API sans état : elle ne conserve aucune session en mémoire entre deux invocations Lambda et persiste les données dans DynamoDB. L'implémentation locale actuelle conserve seulement les données de démonstration en mémoire de processus ; elle est donc temporaire et non durable. Les règles métier, notamment le verrouillage d'une journée et le calcul des points, sont appliquées côté serveur afin de ne pas dépendre du client Angular.
+L'API est sans état : elle ne conserve aucune session en mémoire entre deux invocations Lambda et persiste toutes les données dans DynamoDB, y compris en local (DynamoDB Local). Les règles métier, notamment le verrouillage d'une journée et le calcul des points, sont appliquées côté serveur afin de ne pas dépendre du client Angular.
 
 ### Frontend — Angular sur S3
 
@@ -264,16 +281,17 @@ La cible AWS est une API sans état : elle ne conserve aucune session en mémoir
 | `@aws-sdk/lib-dynamodb`    | Commandes DynamoDB de haut niveau (`DocumentClient`)  |
 | `cors`                     | Gestion de la liste blanche des origines HTTP         |
 
-Le développement local utilise le serveur Express standard ; aucun émulateur Lambda n'est requis pour démarrer l'API :
+Le développement local utilise le serveur Express standard ; aucun émulateur Lambda n'est requis pour démarrer l'API. Il faut en revanche une base DynamoDB Local, seedée à partir de `apps/back-oh-rugby/src/data/` :
 
 ```bash
 npm install
-npm exec -- nx run back-oh-rugby:serve
+npm run dynamodb:local              # terminal 1
+npm run dynamodb:local:create-table # une seule fois
+npm run seed:dynamodb:local         # une seule fois
+npm run serve:back:local            # terminal 2
 ```
 
-L'API est alors disponible sur `http://localhost:3333/api`; `GET /api/health` permet de vérifier son démarrage. Lors de l'ajout de DynamoDB, le client devra pouvoir recevoir une URL d'endpoint locale pour les tests ou un émulateur, sans modifier le code métier.
-
-En développement, les données de démonstration (compétition, 26 journées, joueurs et pronostics) sont fournies par l'API en mémoire depuis `apps/back-oh-rugby/src/data/`. Elles sont réinitialisées au redémarrage du backend. Le frontend ne contient plus de mocks et interroge `http://localhost:3333/api` via `HttpClient`.
+L'API est alors disponible sur `http://localhost:3333/api`; `GET /api/health` permet de vérifier son démarrage. Le client DynamoDB bascule sur la base locale via `DYNAMODB_ENDPOINT`, sans modification du code métier (détail dans `README.md` et `docs/backend.md`). Le frontend ne contient pas de mocks et interroge `http://localhost:3333/api` via `HttpClient`.
 
 #### Contrat et responsabilités de l'API
 
@@ -284,20 +302,24 @@ En développement, les données de démonstration (compétition, 26 journées, j
 
 #### Endpoints actuellement disponibles
 
-| Méthode | Route                                     | Usage                                      |
-| ------- | ----------------------------------------- | ------------------------------------------ |
-| `GET`   | `/api/health`                             | Vérifier que l'API est disponible          |
-| `GET`   | `/api/competitions/:id`                   | Lire la compétition                        |
-| `GET`   | `/api/matchdays?competitionId=`           | Lister les journées et leurs matchs        |
-| `GET`   | `/api/matchdays/:id`                      | Lire une journée                           |
-| `GET`   | `/api/players`                            | Lister les joueurs                         |
-| `GET`   | `/api/predictions?playerId=&matchdayId=`  | Lire les pronostics d'un joueur            |
-| `PUT`   | `/api/predictions/:matchId`               | Créer ou modifier un pronostic actif       |
-| `GET`   | `/api/ranking?competitionId=&matchdayId=` | Lire le classement global ou d'une journée |
+| Méthode | Route                                     | Usage                                         |
+| ------- | ----------------------------------------- | --------------------------------------------- |
+| `GET`   | `/api/health`                             | Vérifier que l'API est disponible             |
+| `GET`   | `/api/competitions/:id`                   | Lire la compétition                           |
+| `GET`   | `/api/matchdays?competitionId=`           | Lister les journées et leurs matchs           |
+| `GET`   | `/api/matchdays/:id`                      | Lire une journée                              |
+| `GET`   | `/api/players`                            | Lister les joueurs                            |
+| `POST`  | `/api/auth/verify`                        | Vérifier le code d'un joueur (connexion)      |
+| `GET`   | `/api/predictions?playerId=&matchdayId=`  | Lire ses pronostics (`X-Player-Code`)         |
+| `PUT`   | `/api/predictions/:matchId`               | Créer ou modifier un pronostic actif          |
+| `POST`  | `/api/auth/admin`                         | Vérifier le code admin                        |
+| `PUT`   | `/api/matches/:matchId/result`            | Saisir un résultat (`X-Admin-Code`)           |
+| `GET`   | `/api/ranking?competitionId=&matchdayId=` | Lire le classement global ou d'une journée    |
+| `GET`   | `/api/stats?competitionId=`               | Stats par joueur (précision, bonus, journées) |
 
 ### Base de données — DynamoDB
 
-> Schéma final tel qu'implémenté (`apps/back-oh-rugby/src/dynamodb/keys.ts`) — plus simple que la première esquisse envisagée ci-dessous à l'origine. Détail du raisonnement dans `docs/backend.md` et `infra/terraform/README.md`.
+> Schéma tel qu'implémenté (`apps/back-oh-rugby/src/dynamodb/keys.ts`). Détail du raisonnement dans `docs/backend.md` et `infra/terraform/README.md`.
 
 - Table principale : `oh-rugby-{env}` (single-table design)
 - Clé de partition (`PK`) et clé de tri (`SK`) selon le pattern suivant. Chaque item porte aussi un attribut `entityType` et les dates sont enregistrées en ISO 8601 UTC.
@@ -333,51 +355,39 @@ En développement, les données de démonstration (compétition, 26 journées, j
 - Logs : CloudWatch Logs (groupe `/aws/lambda/back-oh-rugby-{env}`)
 - Pas de VPC (DynamoDB accessible via endpoint public)
 
-## Stratégie Technique Court Terme
-
-- fournir les données de démonstration depuis l'API locale en mémoire ;
-- séparer les modèles métier, les données de développement et la logique de calcul du classement ;
-- conserver les services Angular comme clients HTTP de l'API ;
-- remplacer les données en mémoire par DynamoDB sans changer le contrat HTTP du frontend.
-
 ## Calendrier des Matchs
 
 | Journée | Date         | Matchs                                                                                                                                                        |
 | ------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| J1      | 5 septembre  | Bayonne – Toulon • Bordeaux-Bègles – Racing 92 • Castres – Vannes • La Rochelle – Toulouse • Lyon – Clermont • Montpellier – Pau • Stade français – Perpignan |
-| J2      | 12 septembre | Perpignan – Castres • Vannes – Montpellier • Clermont – Stade français • Pau – Bayonne • Racing 92 – Lyon • Toulon – La Rochelle • Toulouse – Bordeaux-Bègles |
-| J3      | 19 septembre | Bayonne – Clermont • Bordeaux-Bègles – Stade français • Vannes – Toulouse • Castres – Toulon • La Rochelle – Racing 92 • Lyon – Pau • Montpellier – Perpignan |
-| J4      | 26 septembre | Perpignan – Bordeaux-Bègles • Clermont – Castres • Stade français – Lyon • Pau – La Rochelle • Racing 92 – Bayonne • Toulon – Vannes • Toulouse – Montpellier |
-| J5      | 3 octobre    | Bayonne – Stade français • Bordeaux-Bègles – Lyon • Vannes – Pau • Castres – Toulouse • La Rochelle – Clermont • Montpellier – Toulon • Racing 92 – Perpignan |
-| J6      | 10 octobre   | Perpignan – Vannes • Clermont – Bordeaux-Bègles • Lyon – La Rochelle • Stade français – Montpellier • Pau – Castres • Toulon – Racing 92 • Toulouse – Bayonne |
-| J7      | 24 octobre   | Bayonne – Lyon • Vannes – Clermont • Castres – Stade français • La Rochelle – Bordeaux-Bègles • Racing 92 – Montpellier • Toulon – Pau • Toulouse – Perpignan |
-| J8      | 31 octobre   | Perpignan – Toulon • Bordeaux-Bègles – Bayonne • Clermont – Racing 92 • Lyon – Vannes • Montpellier – Castres • Stade français – La Rochelle • Pau – Toulouse |
-| J9      | 7 novembre   | Vannes – Bordeaux-Bègles • Castres – Racing 92 • La Rochelle – Bayonne • Montpellier – Lyon • Pau – Perpignan • Toulon – Stade français • Toulouse – Clermont |
-| J10     | 28 novembre  | Bayonne – Castres • Bordeaux-Bègles – Montpellier • Clermont – Toulon • La Rochelle – Perpignan • Lyon – Toulouse • Stade français – Vannes • Racing 92 – Pau |
-| J11     | 5 décembre   | Perpignan – Clermont • Vannes – Bayonne • Castres – Lyon • Montpellier – La Rochelle • Pau – Stade français • Toulon – Bordeaux-Bègles • Toulouse – Racing 92 |
-| J12     | 19 décembre  | Bayonne – Perpignan • Bordeaux-Bègles – Pau • Clermont – Montpellier • La Rochelle – Castres • Lyon – Toulon • Stade français – Toulouse • Racing 92 – Vannes |
-| J13     | 26 décembre  | Perpignan – Lyon • Vannes – La Rochelle • Castres – Bordeaux-Bègles • Montpellier – Bayonne • Pau – Clermont • Racing 92 – Stade français • Toulouse – Toulon |
-| J14     | 2 janvier    | Bayonne – Toulouse • Bordeaux-Bègles – Perpignan • Clermont – Vannes • La Rochelle – Pau • Lyon – Racing 92 • Stade français – Castres • Toulon – Montpellier |
-| J15     | 23 janvier   | Vannes – Perpignan • Castres – Clermont • Montpellier – Stade français • Pau – Lyon • Racing 92 – Bordeaux-Bègles • Toulon – Bayonne • Toulouse – La Rochelle |
-| J16     | 30 janvier   | Perpignan – Stade français • Bordeaux-Bègles – Vannes • Clermont – Toulouse • La Rochelle – Toulon • Lyon – Bayonne • Pau – Montpellier • Racing 92 – Castres |
-| J17     | 20 février   | Bayonne – La Rochelle • Perpignan – Pau • Vannes – Castres • Montpellier – Racing 92 • Stade français – Bordeaux-Bègles • Toulon – Clermont • Toulouse – Lyon |
-| J18     | 27 février   | Bordeaux-Bègles – Toulon • Castres – Perpignan • Clermont – Bayonne • La Rochelle – Stade français • Lyon – Montpellier • Pau – Vannes • Racing 92 – Toulouse |
-| J19     | 20 mars      | Bayonne – Bordeaux-Bègles • Perpignan – Racing 92 • Castres – La Rochelle • Montpellier – Clermont • Stade français – Pau • Toulon – Lyon • Toulouse – Vannes |
-| J20     | 27 mars      | Bayonne – Montpellier • Perpignan – La Rochelle • Bordeaux-Bègles – Toulouse • Vannes – Stade français • Clermont – Pau • Lyon – Castres • Racing 92 – Toulon |
-| J21     | 17 avril     | Castres – Bayonne • La Rochelle – Vannes • Lyon – Perpignan • Montpellier – Bordeaux-Bègles • Stade français – Clermont • Pau – Racing 92 • Toulon – Toulouse |
-| J22     | 24 avril     | Bayonne – Pau • Perpignan – Montpellier • Bordeaux-Bègles – La Rochelle • Vannes – Toulon • Clermont – Lyon • Stade français – Racing 92 • Toulouse – Castres |
-| J23     | 8 mai        | Bayonne – Vannes • Clermont – Perpignan • Lyon – Stade français • Montpellier – Toulouse • Pau – Bordeaux-Bègles • Racing 92 – La Rochelle • Toulon – Castres |
-| J24     | 15 mai       | Perpignan – Bayonne • Bordeaux-Bègles – Clermont • Vannes – Racing 92 • Castres – Montpellier • La Rochelle – Lyon • Stade français – Toulon • Toulouse – Pau |
-| J25     | 29 mai       | Bayonne – Racing 92 • Castres – Pau • Clermont – La Rochelle • Lyon – Bordeaux-Bègles • Montpellier – Vannes • Toulon – Perpignan • Toulouse – Stade français |
-| J26     | 5 juin       | Perpignan – Toulouse • Bordeaux-Bègles – Castres • Vannes – Lyon • La Rochelle – Montpellier • Stade français – Bayonne • Pau – Toulon • Racing 92 – Clermont |
+| J1      | 5 septembre  | Bayonne – Toulon • Bordeaux-Bègles – Racing 92 • Castres – Vannes • La Rochelle – Toulouse • Lyon – Clermont • Montpellier – Pau • Stade Français – Perpignan |
+| J2      | 12 septembre | Perpignan – Castres • Vannes – Montpellier • Clermont – Stade Français • Pau – Bayonne • Racing 92 – Lyon • Toulon – La Rochelle • Toulouse – Bordeaux-Bègles |
+| J3      | 19 septembre | Bayonne – Clermont • Bordeaux-Bègles – Stade Français • Vannes – Toulouse • Castres – Toulon • La Rochelle – Racing 92 • Lyon – Pau • Montpellier – Perpignan |
+| J4      | 26 septembre | Perpignan – Bordeaux-Bègles • Clermont – Castres • Stade Français – Lyon • Pau – La Rochelle • Racing 92 – Bayonne • Toulon – Vannes • Toulouse – Montpellier |
+| J5      | 3 octobre    | Bayonne – Stade Français • Bordeaux-Bègles – Lyon • Vannes – Pau • Castres – Toulouse • La Rochelle – Clermont • Montpellier – Toulon • Racing 92 – Perpignan |
+| J6      | 10 octobre   | Perpignan – Vannes • Clermont – Bordeaux-Bègles • Lyon – La Rochelle • Stade Français – Montpellier • Pau – Castres • Toulon – Racing 92 • Toulouse – Bayonne |
+| J7      | 24 octobre   | Bayonne – Lyon • Vannes – Clermont • Castres – Stade Français • La Rochelle – Bordeaux-Bègles • Racing 92 – Montpellier • Toulon – Pau • Toulouse – Perpignan |
+| J8      | 31 octobre   | Perpignan – Toulon • Bordeaux-Bègles – Bayonne • Clermont – Racing 92 • Lyon – Vannes • Montpellier – Castres • Stade Français – La Rochelle • Pau – Toulouse |
+| J9      | 7 novembre   | Vannes – Bordeaux-Bègles • Castres – Racing 92 • La Rochelle – Bayonne • Montpellier – Lyon • Pau – Perpignan • Toulon – Stade Français • Toulouse – Clermont |
+| J10     | 28 novembre  | Bayonne – Castres • Bordeaux-Bègles – Montpellier • Clermont – Toulon • La Rochelle – Perpignan • Lyon – Toulouse • Stade Français – Vannes • Racing 92 – Pau |
+| J11     | 5 décembre   | Perpignan – Clermont • Vannes – Bayonne • Castres – Lyon • Montpellier – La Rochelle • Pau – Stade Français • Toulon – Bordeaux-Bègles • Toulouse – Racing 92 |
+| J12     | 19 décembre  | Bayonne – Perpignan • Bordeaux-Bègles – Pau • Clermont – Montpellier • La Rochelle – Castres • Lyon – Toulon • Stade Français – Toulouse • Racing 92 – Vannes |
+| J13     | 26 décembre  | Perpignan – Lyon • Vannes – La Rochelle • Castres – Bordeaux-Bègles • Montpellier – Bayonne • Pau – Clermont • Racing 92 – Stade Français • Toulouse – Toulon |
+| J14     | 2 janvier    | Bayonne – Toulouse • Bordeaux-Bègles – Perpignan • Clermont – Vannes • La Rochelle – Pau • Lyon – Racing 92 • Stade Français – Castres • Toulon – Montpellier |
+| J15     | 23 janvier   | Vannes – Perpignan • Castres – Clermont • Montpellier – Stade Français • Pau – Lyon • Racing 92 – Bordeaux-Bègles • Toulon – Bayonne • Toulouse – La Rochelle |
+| J16     | 30 janvier   | Perpignan – Stade Français • Bordeaux-Bègles – Vannes • Clermont – Toulouse • La Rochelle – Toulon • Lyon – Bayonne • Pau – Montpellier • Racing 92 – Castres |
+| J17     | 20 février   | Bayonne – La Rochelle • Perpignan – Pau • Vannes – Castres • Montpellier – Racing 92 • Stade Français – Bordeaux-Bègles • Toulon – Clermont • Toulouse – Lyon |
+| J18     | 27 février   | Bordeaux-Bègles – Toulon • Castres – Perpignan • Clermont – Bayonne • La Rochelle – Stade Français • Lyon – Montpellier • Pau – Vannes • Racing 92 – Toulouse |
+| J19     | 20 mars      | Bayonne – Bordeaux-Bègles • Perpignan – Racing 92 • Castres – La Rochelle • Montpellier – Clermont • Stade Français – Pau • Toulon – Lyon • Toulouse – Vannes |
+| J20     | 27 mars      | Bayonne – Montpellier • Perpignan – La Rochelle • Bordeaux-Bègles – Toulouse • Vannes – Stade Français • Clermont – Pau • Lyon – Castres • Racing 92 – Toulon |
+| J21     | 17 avril     | Castres – Bayonne • La Rochelle – Vannes • Lyon – Perpignan • Montpellier – Bordeaux-Bègles • Stade Français – Clermont • Pau – Racing 92 • Toulon – Toulouse |
+| J22     | 24 avril     | Bayonne – Pau • Perpignan – Montpellier • Bordeaux-Bègles – La Rochelle • Vannes – Toulon • Clermont – Lyon • Stade Français – Racing 92 • Toulouse – Castres |
+| J23     | 8 mai        | Bayonne – Vannes • Clermont – Perpignan • Lyon – Stade Français • Montpellier – Toulouse • Pau – Bordeaux-Bègles • Racing 92 – La Rochelle • Toulon – Castres |
+| J24     | 15 mai       | Perpignan – Bayonne • Bordeaux-Bègles – Clermont • Vannes – Racing 92 • Castres – Montpellier • La Rochelle – Lyon • Stade Français – Toulon • Toulouse – Pau |
+| J25     | 29 mai       | Bayonne – Racing 92 • Castres – Pau • Clermont – La Rochelle • Lyon – Bordeaux-Bègles • Montpellier – Vannes • Toulon – Perpignan • Toulouse – Stade Français |
+| J26     | 5 juin       | Perpignan – Toulouse • Bordeaux-Bègles – Castres • Vannes – Lyon • La Rochelle – Montpellier • Stade Français – Bayonne • Pau – Toulon • Racing 92 – Clermont |
 
-## Décision de Départ Recommandée
+## Prochaines étapes
 
-Pour lancer le produit sans bloquer le design ni le front :
-
-- partir sur une compétition multi-journées ;
-- afficher un classement global et un classement par journée ;
-- mocker les joueurs, les matchs, les pronostics et le classement ;
-- commencer par des pronostics d'issue de match ;
-- intégrer explicitement les bonus dans le modèle de pronostic dès maintenant ;
-- ajouter les scores exacts dans une itération suivante.
+- ajouter les scores exacts dans une itération suivante (barème à définir) ;
+- protéger la saisie des résultats ;
+- remplacer les codes statiques par une vraie authentification avant toute ouverture au-delà du groupe actuel.

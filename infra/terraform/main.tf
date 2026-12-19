@@ -14,6 +14,7 @@ module "lambda" {
   env                 = var.env
   dynamodb_table_arn  = module.dynamodb.table_arn
   dynamodb_table_name = module.dynamodb.table_name
+  admin_code          = var.admin_code
 }
 
 module "api_gateway" {

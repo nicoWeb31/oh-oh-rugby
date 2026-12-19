@@ -18,6 +18,7 @@ export class PredictionService {
     this.http
       .get<Prediction[]>(`${API_URL}/predictions`, {
         params: { playerId, matchdayId },
+        headers: { 'X-Player-Code': this.playerService.getCode() ?? '' },
       })
       .subscribe({
         next: (predictions) => {

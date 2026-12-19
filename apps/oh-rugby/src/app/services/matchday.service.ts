@@ -1,13 +1,15 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
   Competition,
+  getMatchdayStatus,
   Match,
   Matchday,
   MatchdayStatus,
   MatchResult,
 } from '@org/models';
 import { environment } from '../../environments/environment';
+import { AdminService } from './admin.service';
 import { RankingService } from './ranking.service';
 
 const API_URL = environment.apiUrl;
@@ -17,6 +19,7 @@ const COMPETITION_ID = 'comp1';
 export class MatchdayService {
   private readonly http = inject(HttpClient);
   private readonly ranking = inject(RankingService);
+  private readonly admin = inject(AdminService);
 
   readonly competition = signal<Competition | null>(null);
   readonly matchdays = signal<Matchday[]>([]);
@@ -48,21 +51,10 @@ export class MatchdayService {
     return this.matchdays().find((matchday) => matchday.id === id);
   }
 
+  // Same rule as the API (Monday 00:00 → Saturday 14:00, French time), from
+  // the shared models lib — whatever the timezone of the browser.
   getStatus(matchday: Matchday): MatchdayStatus {
-    const now = new Date();
-    const matchDate = new Date(matchday.date);
-    const monday = new Date(matchDate);
-    monday.setDate(matchDate.getDate() - ((matchDate.getDay() + 6) % 7));
-    monday.setHours(0, 0, 0, 0);
-
-    const saturdayDeadline = new Date(monday);
-    saturdayDeadline.setDate(monday.getDate() + 5);
-    saturdayDeadline.setHours(14, 0, 0, 0);
-
-    if (now < monday) return MatchdayStatus.UPCOMING;
-    return now < saturdayDeadline
-      ? MatchdayStatus.ACTIVE
-      : MatchdayStatus.LOCKED;
+    return getMatchdayStatus(matchday);
   }
 
   getActive(): Matchday | undefined {
@@ -77,7 +69,9 @@ export class MatchdayService {
     onDone?: (success: boolean) => void,
   ): void {
     this.http
-      .put<Match>(`${API_URL}/matches/${matchId}/result`, result)
+      .put<Match>(`${API_URL}/matches/${matchId}/result`, result, {
+        headers: { 'X-Admin-Code': this.admin.code() ?? '' },
+      })
       .subscribe({
         next: (updatedMatch) => {
           this.matchdays.update((matchdays) =>
@@ -91,8 +85,10 @@ export class MatchdayService {
           this.ranking.loadGlobal();
           onDone?.(true);
         },
-        error: (error) => {
+        error: (error: HttpErrorResponse) => {
           console.error('Impossible de saisir le résultat.', error);
+          // Code changed or revoked server-side: ask for it again.
+          if (error.status === 401) this.admin.logout();
           onDone?.(false);
         },
       });

@@ -1,55 +1,10 @@
 import {
-  Match,
   Matchday,
-  MatchdayStatus,
-  MatchOutcome,
   Player,
   Prediction,
   RankingEntry,
+  scorePrediction,
 } from '@org/models';
-
-export function getMatchdayStatus(matchday: Matchday): MatchdayStatus {
-  const now = new Date();
-  const matchDate = new Date(matchday.date);
-  const monday = new Date(matchDate);
-  monday.setDate(matchDate.getDate() - ((matchDate.getDay() + 6) % 7));
-  monday.setHours(0, 0, 0, 0);
-
-  const saturdayDeadline = new Date(monday);
-  saturdayDeadline.setDate(monday.getDate() + 5);
-  saturdayDeadline.setHours(14, 0, 0, 0);
-
-  if (now < monday) return MatchdayStatus.UPCOMING;
-  return now < saturdayDeadline ? MatchdayStatus.ACTIVE : MatchdayStatus.LOCKED;
-}
-
-export function findMatch(
-  matchdays: Matchday[],
-  matchId: string,
-): { matchday: Matchday; match: Match } | undefined {
-  for (const matchday of matchdays) {
-    const match = matchday.matches.find(
-      (candidate) => candidate.id === matchId,
-    );
-    if (match) return { matchday, match };
-  }
-  return undefined;
-}
-
-export function scorePrediction(prediction: Prediction, match: Match): number {
-  if (!match.result || prediction.outcome !== match.result.outcome) return 0;
-
-  const outcomePoints = match.result.outcome === MatchOutcome.DRAW ? 4 : 3;
-  return (
-    outcomePoints +
-    Number(
-      prediction.offensiveBonusPredicted === match.result.offensiveBonusAwarded,
-    ) +
-    Number(
-      prediction.defensiveBonusPredicted === match.result.defensiveBonusAwarded,
-    )
-  );
-}
 
 export function buildRanking(
   players: Player[],

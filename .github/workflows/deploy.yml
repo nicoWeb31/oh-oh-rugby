@@ -51,6 +51,8 @@ jobs:
 
       - name: Terraform apply
         working-directory: ${{ env.TF_DIR }}
+        env:
+          TF_VAR_admin_code: ${{ secrets.ADMIN_CODE }}
         run: terraform apply -auto-approve -var-file=envs/${{ inputs.environment }}.tfvars
 
       - name: Read Terraform outputs

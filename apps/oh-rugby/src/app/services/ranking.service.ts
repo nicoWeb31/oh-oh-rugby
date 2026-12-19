@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { RankingEntry } from '@org/models';
+import { PlayerStats, RankingEntry } from '@org/models';
 import { environment } from '../../environments/environment';
 
 const API_URL = environment.apiUrl;
@@ -11,6 +11,19 @@ export class RankingService {
   private readonly http = inject(HttpClient);
   private readonly global = signal<RankingEntry[]>([]);
   private readonly byMatchday = signal<Record<string, RankingEntry[]>>({});
+  readonly stats = signal<PlayerStats[]>([]);
+
+  loadStats(): void {
+    this.http
+      .get<PlayerStats[]>(`${API_URL}/stats`, {
+        params: { competitionId: COMPETITION_ID },
+      })
+      .subscribe({
+        next: (stats) => this.stats.set(stats),
+        error: (error) =>
+          console.error('Impossible de charger les stats.', error),
+      });
+  }
 
   loadGlobal(): void {
     this.http

@@ -65,7 +65,7 @@ When principles conflict, the higher one wins:
 
 # Versioning
 
-The app version is the `version` field of the root `package.json` (Semantic Versioning). It is the single source of truth: the frontend shows it in the footer and the API returns it from `GET /api/health`, both through `APP_VERSION` from `@org/models`.
+The app version is the `version` field of the root `package.json` (Semantic Versioning). It is the single source of truth: the frontend shows it in the header, next to the logo, and the API returns it from `GET /api/health`, both through `APP_VERSION` from `@org/models`.
 
 Bump it in the same commit as the change, based on what the commit does to shipped code (`apps/`, `packages/`):
 

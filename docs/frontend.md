@@ -14,7 +14,7 @@ L'app est un unique projet Nx (`oh-rugby`, `apps/oh-rugby/project.json`) constru
 
 ### Version affichée
 
-Le footer (`app.ts`) affiche la version de l'app (`V x.y.z`), via `APP_VERSION` de `@org/models` : le champ `version` du `package.json` racine, seule source de vérité, également renvoyée par `GET /api/health` côté API. Seul le numéro est embarqué dans le bundle, pas le reste du `package.json`. Règles de montée de version : `AGENTS.md`, section Versioning.
+Le header (`app.ts`) affiche la version de l'app (`V x.y.z`) dans un badge à côté du logo, via `APP_VERSION` de `@org/models` : le champ `version` du `package.json` racine, seule source de vérité, également renvoyée par `GET /api/health` côté API. Seul le numéro est embarqué dans le bundle, pas le reste du `package.json`. Règles de montée de version : `AGENTS.md`, section Versioning.
 
 ## Routing & navigation
 

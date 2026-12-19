@@ -13,6 +13,7 @@ import { APP_VERSION } from '@org/models';
       <header class="nav">
         <a routerLink="/" class="nav-logo">
           <span class="logo-oh">OH</span><span class="logo-rugby">RUGBY</span>
+          <span class="app-version">V{{ version }}</span>
         </a>
         <nav class="nav-links">
           <a routerLink="/" class="nav-link">ACCUEIL</a>
@@ -34,7 +35,6 @@ import { APP_VERSION } from '@org/models';
       <footer class="footer">
         <span>OH RUGBY © 2026</span>
         <span>TOP 14 PRONOSTICS</span>
-        <span>V{{ version }}</span>
       </footer>
     </div>
   `,
@@ -75,6 +75,14 @@ import { APP_VERSION } from '@org/models';
         font-weight: 900;
         color: var(--text);
         letter-spacing: 2px;
+      }
+      .app-version {
+        margin-left: 0.5rem;
+        padding: 0.1rem 0.4rem;
+        border: 1px solid var(--gold);
+        font-size: 0.65rem;
+        letter-spacing: 1px;
+        color: var(--gold);
       }
       .nav-links {
         display: flex;

@@ -62,3 +62,16 @@ When principles conflict, the higher one wins:
 - DRY is about knowledge, not text. A duplicated business rule is a bug; similar code with different reasons to change is fine.
 - Rule of three: extract on the third occurrence, only if the occurrences change together.
 - The wrong abstraction costs more than duplication.
+
+# Versioning
+
+The app version is the `version` field of the root `package.json` (Semantic Versioning). It is the single source of truth: the frontend shows it in the footer and the API returns it from `GET /api/health`, both through `APP_VERSION` from `@org/models`.
+
+Bump it in the same commit as the change, based on what the commit does to shipped code (`apps/`, `packages/`):
+
+- Breaking change (API contract, stored data) → major. While the version is `0.x`, a breaking change bumps the minor instead.
+- New feature (`feat`) → minor.
+- Bug fix, refactor or performance change (`fix`, `refactor`, `perf`) → patch.
+- Nothing shipped changes (`docs`, `test`, `ci`, `chore`, `style` only) → no bump.
+
+Use `npm version <major|minor|patch> --no-git-tag-version` so `package-lock.json` stays in sync, and update the expected version in `apps/back-oh-rugby/src/app.spec.ts`.

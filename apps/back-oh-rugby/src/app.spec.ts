@@ -57,6 +57,14 @@ function matchday(id: string, date: string): Matchday {
   };
 }
 
+describe('GET /api/health', () => {
+  it('returns the app version', async () => {
+    const response = await request(createApp()).get('/api/health');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: 'ok', version: '0.1.0' });
+  });
+});
+
 describe('API security', () => {
   const app = createApp();
 

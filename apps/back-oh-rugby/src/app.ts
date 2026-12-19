@@ -2,6 +2,7 @@ import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  APP_VERSION,
   getMatchdayStatus,
   MatchdayStatus,
   MatchOutcome,
@@ -47,7 +48,7 @@ export function createApp() {
   app.use(cors({ origin: allowedOrigins?.length ? allowedOrigins : true }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
+    res.json({ status: 'ok', version: APP_VERSION });
   });
 
   app.get('/api/competitions/:id', async (req, res, next) => {

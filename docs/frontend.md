@@ -12,6 +12,10 @@ L'app est un unique projet Nx (`oh-rugby`, `apps/oh-rugby/project.json`) constru
 
 **Pédagogie** : dans les anciennes versions d'Angular, chaque composant devait être déclaré dans un `NgModule` qui centralisait les imports. Les standalone components (stables depuis Angular 15+, généralisés en 17+) suppriment cette couche : chaque composant déclare directement ses propres dépendances, ce qui réduit le boilerplate et rend le lazy-loading par route trivial (voir plus bas).
 
+### Version affichée
+
+Le footer (`app.ts`) affiche la version de l'app (`V x.y.z`), via `APP_VERSION` de `@org/models` : le champ `version` du `package.json` racine, seule source de vérité, également renvoyée par `GET /api/health` côté API. Seul le numéro est embarqué dans le bundle, pas le reste du `package.json`. Règles de montée de version : `AGENTS.md`, section Versioning.
+
 ## Routing & navigation
 
 `app.routes.ts` définit 5 routes, toutes en **lazy-loading** via `loadComponent: () => import(...)` :

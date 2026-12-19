@@ -8,11 +8,16 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Match, MatchdayStatus, MatchOutcome, Prediction } from '@org/models';
+import {
+  Match,
+  MatchdayStatus,
+  MatchOutcome,
+  Prediction,
+  scorePrediction,
+} from '@org/models';
 import { MatchdayService } from '../../services/matchday.service';
 import { PredictionService } from '../../services/prediction.service';
 import { PlayerService } from '../../services/player.service';
-import { ScoringService } from '../../services/scoring.service';
 import { FormatDatePipe } from '../../pipes/format-date.pipe';
 import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
 
@@ -421,7 +426,6 @@ export class MatchdayComponent {
   private matchdayService = inject(MatchdayService);
   private predictionService = inject(PredictionService);
   private playerService = inject(PlayerService);
-  private scoringService = inject(ScoringService);
 
   saved = signal(false);
   readonly MO = MatchOutcome;
@@ -502,8 +506,7 @@ export class MatchdayComponent {
 
   matchScore(match: Match): number {
     const pred = this.getPred(match.id);
-    if (!pred) return 0;
-    return this.scoringService.scoreMatch(pred, match);
+    return pred ? scorePrediction(pred, match) : 0;
   }
 
   matchdayTotal = computed(() => {

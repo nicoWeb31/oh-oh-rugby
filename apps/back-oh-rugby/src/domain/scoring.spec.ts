@@ -6,13 +6,10 @@ import {
   MatchOutcome,
   Player,
   Prediction,
-} from '@org/models';
-import {
-  buildRanking,
-  findMatch,
   getMatchdayStatus,
   scorePrediction,
-} from './scoring';
+} from '@org/models';
+import { buildRanking } from './scoring';
 
 function makeMatch(overrides: Partial<Match> = {}): Match {
   return {
@@ -195,32 +192,6 @@ describe('getMatchdayStatus', () => {
     expect(getMatchdayStatus(md, new Date('2026-10-25T23:00:00Z'))).toBe(
       MatchdayStatus.ACTIVE,
     );
-  });
-});
-
-describe('findMatch', () => {
-  it('locates the matchday owning a given match id', () => {
-    const matchdays: Matchday[] = [
-      {
-        id: 'md1',
-        label: 'J1',
-        date: '2026-07-05',
-        matches: [makeMatch({ id: 'md1-m1' })],
-      },
-      {
-        id: 'md2',
-        label: 'J2',
-        date: '2026-07-12',
-        matches: [makeMatch({ id: 'md2-m1' })],
-      },
-    ];
-    const found = findMatch(matchdays, 'md2-m1');
-    expect(found?.matchday.id).toBe('md2');
-    expect(found?.match.id).toBe('md2-m1');
-  });
-
-  it('returns undefined when the match does not exist', () => {
-    expect(findMatch([], 'unknown')).toBeUndefined();
   });
 });
 

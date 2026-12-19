@@ -4,15 +4,13 @@ Application Angular (standalone components, signals) qui consomme l'API décrite
 
 ## En bref
 
-L'app est un Angular moderne (standalone, signals, pas de `NgModule`) avec 5 pages en lazy-loading (login, dashboard, journée, classement, admin). L'accès aux pages joueur est filtré par une "fake auth" côté client (un code statique par joueur), **la vraie vérification se fait côté serveur** à chaque écriture — le guard Angular n'est qu'un confort d'ergonomie, pas une protection. L'URL de l'API est injectée au build selon l'environnement (local / dev / prod). Le statut d'une journée est calculé côté client avec **la même fonction que le serveur** (`@org/models`, heure de Paris) ; le score d'un pronostic est recalculé côté client pour un affichage immédiat, en duplication assumée du calcul serveur (source de vérité). La direction artistique "arcade" est en CSS custom properties écrites à la main, sans framework. Les tests couvrent uniquement les deux morceaux de logique pure (pipe de date, service de scoring), rien côté composants.
+L'app est un Angular moderne (standalone, signals, pas de `NgModule`) avec 5 pages en lazy-loading (login, dashboard, journée, classement, admin). L'accès aux pages joueur est filtré par une "fake auth" côté client (un code statique par joueur), **la vraie vérification se fait côté serveur** à chaque écriture — le guard Angular n'est qu'un confort d'ergonomie, pas une protection. L'URL de l'API est injectée au build selon l'environnement (local / dev / prod). Le statut d'une journée est calculé côté client avec **la même fonction que le serveur** (`@org/models`, heure de Paris) ; le score d'un pronostic est calculé côté client pour un affichage immédiat avec **la même fonction** `scorePrediction` (`@org/models`), le serveur restant la source de vérité du classement. La direction artistique "arcade" est en CSS custom properties écrites à la main, sans framework. Côté front, seul le pipe de date est testé ; le barème est testé avec le backend, rien côté composants.
 
 ## Architecture générale
 
 L'app est un unique projet Nx (`oh-rugby`, `apps/oh-rugby/project.json`) construit avec `@angular/build:application` (l'exécuteur "application builder" moderne d'Angular, basé sur esbuild/Vite — remplace l'ancien `@angular-devkit/build-angular:browser`). Il n'y a **pas de `NgModule`** : tous les composants sont `standalone` (déclarés avec `imports: [...]` directement sur le `@Component`), et le bootstrap se fait via `bootstrapApplication` dans `main.ts` + un objet `ApplicationConfig` (`app.config.ts`).
 
 **Pédagogie** : dans les anciennes versions d'Angular, chaque composant devait être déclaré dans un `NgModule` qui centralisait les imports. Les standalone components (stables depuis Angular 15+, généralisés en 17+) suppriment cette couche : chaque composant déclare directement ses propres dépendances, ce qui réduit le boilerplate et rend le lazy-loading par route trivial (voir plus bas).
-
-Le fichier `apps/oh-rugby/src/app/nx-welcome.ts` est un résidu du générateur Nx (`nx g @nx/angular:app`) : il n'est importé nulle part et n'est jamais rendu. Il n'a pas été supprimé mais peut l'être sans risque — c'est de la dette cosmétique, pas fonctionnelle.
 
 ## Routing & navigation
 
@@ -83,13 +81,13 @@ Avant la mise en commun, le front calculait dans le fuseau du navigateur et le b
 
 ### Score d'un pronostic
 
-`ScoringService.scoreMatch()` réplique côté front — pour affichage immédiat — le même barème que le backend calcule pour le classement officiel :
+`MatchdayComponent` appelle directement `scorePrediction()` de `@org/models` — la fonction exacte que le backend utilise pour le classement officiel :
 
 - 0 point si le match n'a pas encore de résultat, ou si l'issue prédite est fausse ;
 - 3 points pour une issue correcte (victoire), **4 points pour un nul correctement prédit** (plus difficile à deviner, valorisé depuis le commit `5a12302`) ;
 - +1 point par bonus (offensif / défensif) correctement prédit, mais **seulement si l'issue elle-même est correcte** — un bonus juste sur un pronostic d'issue faux ne rapporte rien.
 
-C'est une duplication volontaire et acceptée du calcul : le frontend l'utilise pour afficher "MON TOTAL J{n}" et le surlignage vert d'un pronostic correct sans attendre un aller-retour réseau supplémentaire, mais le classement affiché sur `/ranking` vient bien du backend (source de vérité).
+Le frontend l'utilise pour afficher "MON TOTAL J{n}" sans aller-retour réseau supplémentaire ; le classement affiché sur `/ranking` vient du backend (source de vérité). Le barème n'existe qu'à un seul endroit : il ne peut plus diverger entre front et back (ce qui avait causé le bug du commit `5a12302`).
 
 ### Page `/admin` — saisie des résultats
 
@@ -140,9 +138,9 @@ Le script écrase les SVG existants dans `apps/oh-rugby/public/logos/` — il n'
 Jusqu'au commit `2432d97`, `apps/oh-rugby` n'avait **aucun** fichier `*.spec.ts`, ce qui faisait échouer `nx test` (exécuté par le pipeline de déploiement) avec "No test files found". Deux correctifs :
 
 1. `passWithNoTests: true` dans la config Vitest (`vite.config.mts`), par cohérence avec le reste du monorepo — un projet sans tests ne doit pas faire échouer CI, mais on préfère quand même en avoir.
-2. Ajout de vrais tests unitaires, mais **seulement pour les deux morceaux de logique sans dépendance à l'injection de dépendances Angular** : `FormatDatePipe` et `ScoringService`. Un test de composant Angular nécessiterait `TestBed` (harnais de test qui simule l'environnement Angular — DI, détection de changement, rendu du template), plus lourd à mettre en place et pas fait ici faute de temps/priorité.
+2. Ajout de vrais tests unitaires, mais **seulement pour les deux morceaux de logique sans dépendance à l'injection de dépendances Angular** : `FormatDatePipe` et `ScoringService` (ce dernier a depuis été remplacé par `scorePrediction` dans `@org/models`, testé avec le backend). Un test de composant Angular nécessiterait `TestBed` (harnais de test qui simule l'environnement Angular — DI, détection de changement, rendu du template), plus lourd à mettre en place et pas fait ici faute de temps/priorité.
 
-**Pédagogie** : `FormatDatePipe` et `ScoringService` sont des **fonctions pures** — testables en les instanciant directement (`new ScoringService()`) sans `TestBed`, sans mock, sans DOM. C'est le type de code le moins coûteux à tester unitairement, ce qui explique pourquoi il a été couvert en premier plutôt que les composants (pages) qui mêlent état, HTTP et rendu.
+**Pédagogie** : `FormatDatePipe` est une **fonction pure** — testable en l'instanciant directement (`new FormatDatePipe()`) sans `TestBed`, sans mock, sans DOM. C'est le type de code le moins coûteux à tester unitairement, ce qui explique pourquoi il a été couvert en premier plutôt que les composants (pages) qui mêlent état, HTTP et rendu.
 
 Aucun test d'intégration (composant + service + HTTP mocké) ni end-to-end n'existe côté front à ce jour.
 
@@ -151,5 +149,3 @@ Aucun test d'intégration (composant + service + HTTP mocké) ni end-to-end n'ex
 - **Pas de vraie authentification** — voir section dédiée ; explicitement hors périmètre V1 (`SPEC.md`).
 - **Pas de gestion d'erreurs UI** : tous les services font `console.error(...)` dans le `error` du `subscribe` HTTP et s'arrêtent là — aucun message affiché à l'utilisateur en cas d'échec réseau (`TODO.md`, Phase 4 : "Gérer les états de chargement et les erreurs dans l'UI" reste non coché).
 - **Pas d'indicateur de chargement** : aucun spinner ni état "loading" pendant les appels HTTP (hormis le bouton "..." de `/login`).
-- **Duplication du calcul de score** entre front et back (`ScoringService` / `domain/scoring.ts`), assumée pour l'affichage immédiat mais qui a déjà causé un bug de désynchronisation (`5a12302`). Le statut de journée, lui, est désormais partagé via `@org/models` ; le score pourrait suivre le même chemin.
-- **`nx-welcome.ts`** : fichier mort, jamais importé, laissé en place sans conséquence.

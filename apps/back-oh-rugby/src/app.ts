@@ -1,12 +1,17 @@
 import express, { NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { MatchdayStatus, MatchOutcome, Prediction } from '@org/models';
+import {
+  getMatchdayStatus,
+  MatchdayStatus,
+  MatchOutcome,
+  Prediction,
+} from '@org/models';
 import * as competitionRepository from './repositories/competition.repository';
 import * as matchdayRepository from './repositories/matchday.repository';
 import * as playerRepository from './repositories/player.repository';
 import * as predictionRepository from './repositories/prediction.repository';
-import { buildRanking, getMatchdayStatus } from './domain/scoring';
+import { buildRanking } from './domain/scoring';
 import { matchdayIdFromMatchId } from './dynamodb/keys';
 
 function requireString(value: unknown): string | undefined {

@@ -21,3 +21,44 @@
 - The `nx-generate` skill handles generator discovery internally - don't call nx_docs just to look up generator syntax
 
 <!-- nx configuration end-->
+
+# Engineering Principles
+
+## Priority order
+
+When principles conflict, the higher one wins:
+
+1. Correctness
+2. KISS: the simplest solution that fully solves today's problem
+3. Readability for the team
+4. DDD, only where domain complexity justifies it
+5. SOLID
+6. DRY
+
+## KISS
+
+- Choose the most direct solution. Boring code is good code.
+- YAGNI: no code for hypothetical requirements.
+- Every new layer, interface, generic or pattern must be justifiable in one sentence. If it isn't, don't add it.
+- Fewer moving parts beats clever code.
+
+## DDD (pragmatic)
+
+- Names in code match the business vocabulary (ubiquitous language).
+- Business rules live in domain libs, never in controllers, components or repositories.
+- Use value objects and narrow types when they remove a real class of bugs.
+- Keep aggregates small. Don't share domain models across bounded contexts.
+- Plain CRUD stays plain: no aggregates, repositories or domain events for it.
+
+## SOLID (heuristics, not dogma)
+
+- One reason to change per module.
+- Extend through composition when variation is real, not imagined.
+- Abstractions at boundaries only (I/O, infra, external services).
+- No interface with a single implementation unless it sits at a boundary or is needed for tests.
+
+## DRY
+
+- DRY is about knowledge, not text. A duplicated business rule is a bug; similar code with different reasons to change is fine.
+- Rule of three: extract on the third occurrence, only if the occurrences change together.
+- The wrong abstraction costs more than duplication.

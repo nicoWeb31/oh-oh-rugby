@@ -4,7 +4,7 @@ Ce document explique **comment** l'API a été construite et **pourquoi**, à un
 
 ## En bref
 
-Une seule app Express (`createApp()`) tourne indifféremment en local (`app.listen`) et sur AWS Lambda (enveloppée par `serverless-http`) — un bug de bundling a d'ailleurs empêché ça de marcher au premier déploiement (cas d'école, détaillé plus bas). La persistance DynamoDB suit un design single-table volontairement simple : pas de GSI, pas d'entité `Match` séparée (les matchs sont imbriqués dans `Matchday`), le classement est recalculé à la demande plutôt que stocké. Toute la logique métier (statut d'une journée, barème de points, verrouillage de la saisie) vit dans une couche pure (`src/domain/scoring.ts`) sans dépendance AWS, et est **revalidée côté serveur** à chaque écriture — jamais fait confiance au client. L'authentification est volontairement minimale : un code statique par joueur pour lire et écrire ses pronostics, et un code admin partagé (`ADMIN_CODE`) pour saisir les résultats. `scoring.ts` a des tests unitaires, et `app.spec.ts` teste les contrôles d'accès des routes.
+Une seule app Express (`createApp()`) tourne indifféremment en local (`app.listen`) et sur AWS Lambda (enveloppée par `serverless-http`) — un bug de bundling a d'ailleurs empêché ça de marcher au premier déploiement (cas d'école, détaillé plus bas). La persistance DynamoDB suit un design single-table volontairement simple : pas de GSI, pas d'entité `Match` séparée (les matchs sont imbriqués dans `Matchday`), le classement est recalculé à la demande plutôt que stocké. Toute la logique métier (statut d'une journée, barème de points, verrouillage de la saisie) vit dans des fonctions pures sans dépendance AWS (`@org/models` pour le statut et le barème, partagés avec le front ; `src/domain/scoring.ts` pour le classement), et est **revalidée côté serveur** à chaque écriture — jamais fait confiance au client. L'authentification est volontairement minimale : un code statique par joueur pour lire et écrire ses pronostics, et un code admin partagé (`ADMIN_CODE`) pour saisir les résultats. `scoring.ts` a des tests unitaires, et `app.spec.ts` teste les contrôles d'accès des routes.
 
 ## Architecture générale : un seul Express, deux façons de le démarrer
 
@@ -77,19 +77,21 @@ Un détail de sécurité mérite d'être noté : `player.repository.ts` stocke u
 
 ## Logique métier — `src/domain/scoring.ts`
 
-C'est la seule couche qui contient des règles métier ; elle ne connaît ni Express ni DynamoDB (pas d'import AWS), ce qui la rend testable en isolation (`scoring.spec.ts`, exécuté avec Vitest sans rien démarrer).
+Avec `@org/models` (statut de journée et barème, partagés avec le front), c'est la seule couche qui contient des règles métier ; elle ne connaît ni Express ni DynamoDB (pas d'import AWS), ce qui la rend testable en isolation (`scoring.spec.ts`, exécuté avec Vitest sans rien démarrer).
 
 ### Statut d'une journée (`getMatchdayStatus`)
 
 Calcule si une journée est `UPCOMING`, `ACTIVE` ou `LOCKED` à partir de sa date de match et de l'heure courante : active du lundi 00:00 de la semaine du match jusqu'au samedi 14:00, **heure de Paris** (commit `dc6b248` pour le passage au samedi midi, puis `f146686` pour 14h).
 
-La fonction vit dans `packages/shared/models/src/lib/matchday-status.ts` (ré-exportée par `src/domain/scoring.ts`), et le frontend utilise **la même** : il n'y a plus deux implémentations susceptibles de diverger.
+La fonction vit dans `packages/shared/models/src/lib/matchday-status.ts`, et le frontend utilise **la même** : il n'y a plus deux implémentations susceptibles de diverger.
 
 **Pourquoi un fuseau explicite** : l'ancienne version utilisait `setHours()`, donc l'heure locale de la machine qui exécute le code. Sur la Lambda (UTC, aucune variable `TZ`), la deadline tombait à 14:00 UTC, soit 15h à Paris en hiver et 16h en été, alors que le navigateur verrouillait à 14h : pendant 1 à 2 h, l'UI affichait la journée verrouillée mais l'API acceptait encore les pronostics. Désormais, la date de la journée (`AAAA-MM-JJ`) est lue comme une date calendaire, et les bornes (lundi 00:00, samedi 14:00) sont converties en instants UTC avec le décalage réel de `Europe/Paris` à cette date (via `Intl.DateTimeFormat`, sans dépendance), heure d'été comprise. Le résultat est identique quel que soit le fuseau de la machine.
 
 C'est une fonction pure : elle accepte un paramètre `now` optionnel, ce qui permet de tester des instants précis sans mocker `Date.now()`. `scoring.spec.ts` vérifie les bornes à la seconde près en hiver (13:00 UTC), en été (12:00 UTC) et juste après le changement d'heure d'automne ; la suite passe sous `TZ=UTC`, `Europe/Paris`, `America/Los_Angeles` et `Asia/Tokyo`.
 
 ### Barème de points (`scorePrediction`)
+
+Comme le statut, la fonction vit dans `@org/models` (`packages/shared/models/src/lib/scoring.ts`) et le frontend appelle la même.
 
 ```ts
 const outcomePoints = match.result.outcome === MatchOutcome.DRAW ? 4 : 3;
@@ -125,7 +127,7 @@ Cette route enregistre le résultat réel d'un match (issue + bonus obtenus), co
 
 `POST /api/auth/admin` permet à la page `/admin` de vérifier le code avant de l'enregistrer dans le navigateur.
 
-**D'où vient `ADMIN_CODE`** : du secret GitHub `ADMIN_CODE` de l'environnement (`dev` / `prod`), passé à Terraform par `TF_VAR_admin_code` dans `deploy.yml`, puis posé sur la Lambda (`modules/lambda`). Il n'est jamais versionné. En local, `npm run serve:back:local` utilise `admin-local` par défaut (surchargeable : `ADMIN_CODE=xxx npm run serve:back:local`). Même niveau de garantie que le code joueur : un frein, pas une authentification forte (code partagé, sans expiration).
+**D'où vient `ADMIN_CODE`** : du secret GitHub `ADMIN_CODE` de l'environnement (`dev` / `prod`), passé à Terraform par `TF_VAR_admin_code` dans `deploy.yml`, puis posé sur la Lambda (`modules/lambda`). Il n'est jamais versionné. En local, `npm run serve:back:local` utilise `admin` par défaut (surchargeable : `ADMIN_CODE=xxx npm run serve:back:local`). Même niveau de garantie que le code joueur : un frein, pas une authentification forte (code partagé, sans expiration).
 
 ### `GET /api/predictions` : uniquement ses propres pronostics
 
@@ -175,7 +177,7 @@ Aucun de ces trois process (DynamoDB Local, l'API, le seed) n'est démarré auto
 
 ## Tests
 
-Seule la couche `src/domain/scoring.ts` a des tests unitaires (`scoring.spec.ts`, Vitest) : statut de journée, calcul de points par pronostic (issue correcte/incorrecte, nul, bonus valides seulement si l'issue est correcte), construction et tri du classement, y compris le cas d'un joueur sans pronostic. C'est un choix de périmètre cohérent avec le principe "logique métier testable sans AWS" énoncé dans `SPEC.md` : cette couche ne dépend d'aucun SDK, donc aucun mock n'est nécessaire pour la tester.
+Seule la logique métier a des tests unitaires (`src/domain/scoring.spec.ts`, Vitest), qui couvre aussi les fonctions partagées de `@org/models` : statut de journée, calcul de points par pronostic (issue correcte/incorrecte, nul, bonus valides seulement si l'issue est correcte), construction et tri du classement, y compris le cas d'un joueur sans pronostic. C'est un choix de périmètre cohérent avec le principe "logique métier testable sans AWS" énoncé dans `SPEC.md` : cette couche ne dépend d'aucun SDK, donc aucun mock n'est nécessaire pour la tester.
 
 `app.spec.ts` (supertest, repositories remplacés par des faux en mémoire) vérifie les contrôles d'accès au niveau HTTP : code admin sur la saisie des résultats, code joueur sur la lecture des pronostics, refus d'un résultat pour une journée à venir.
 
@@ -190,4 +192,3 @@ Seule la couche `src/domain/scoring.ts` a des tests unitaires (`scoring.spec.ts`
 - **Pas de tests d'intégration** des routes ni des repositories.
 - **Égalités non gérées au classement** (rangs différents pour un même total).
 - **Seed destructif pour les résultats** déjà saisis (voir "Données de démo et seed").
-- `packages/shared/models` contient encore `product.model.ts` (types `Product`/`ApiResponse`/`ProductFilter`), résidu du template Nx e-commerce initial (`shop`/`api` de démonstration), sans rapport avec OhRugby et non utilisé par le backend rugby — candidat à suppression si ce package sert uniquement à OhRugby désormais.

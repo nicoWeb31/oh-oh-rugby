@@ -14,7 +14,7 @@ L'app est un unique projet Nx (`oh-rugby`, `apps/oh-rugby/project.json`) constru
 
 ### Version affichée
 
-Le footer (`app.ts`) affiche la version de l'app (`V x.y.z`), via `APP_VERSION` de `@org/models` : le champ `version` du `package.json` racine, seule source de vérité, également renvoyée par `GET /api/health` côté API. Seul le numéro est embarqué dans le bundle, pas le reste du `package.json`. Règles de montée de version : `AGENTS.md`, section Versioning.
+Le header (`app.ts`) affiche la version de l'app (`V x.y.z`) dans un badge à côté du logo, via `APP_VERSION` de `@org/models` : le champ `version` du `package.json` racine, seule source de vérité, également renvoyée par `GET /api/health` côté API. Seul le numéro est embarqué dans le bundle, pas le reste du `package.json`. Règles de montée de version : `AGENTS.md`, section Versioning.
 
 ## Routing & navigation
 
@@ -92,6 +92,10 @@ Avant la mise en commun, le front calculait dans le fuseau du navigateur et le b
 - +1 point par bonus (offensif / défensif) correctement prédit, mais **seulement si l'issue elle-même est correcte** — un bonus juste sur un pronostic d'issue faux ne rapporte rien.
 
 Le frontend l'utilise pour afficher "MON TOTAL J{n}" sans aller-retour réseau supplémentaire ; le classement affiché sur `/ranking` vient du backend (source de vérité). Le barème n'existe qu'à un seul endroit : il ne peut plus diverger entre front et back (ce qui avait causé le bug du commit `5a12302`).
+
+### Stats sous le classement général
+
+Sous le tableau de l'onglet **GÉNÉRAL**, la page `/ranking` affiche une section « LES STATS » en second plan : cartes **Précision**, **Roi des bonus**, **Roi des journées**, **Meilleure journée** et **Spécialiste du nul**, chacune avec son top 3. Les chiffres viennent de `GET /api/stats` (calculés côté API, qui seule a accès aux pronostics de tous les joueurs ; voir `docs/backend.md`), chargés à l'ouverture de la page par `RankingService.loadStats()`. Le composant ne fait que trier et formater. Un joueur sans rien à montrer dans une carte n'y apparaît pas, et une carte vide est masquée. Toute la section est donc absente tant qu'aucun résultat n'a été saisi.
 
 ### Page `/admin` — saisie des résultats
 

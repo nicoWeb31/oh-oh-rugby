@@ -49,7 +49,7 @@ L'API répond sur `http://localhost:3333/api` ; vérifier son état avec :
 curl http://localhost:3333/api/health
 ```
 
-La réponse contient la version de l'API (`{"status":"ok","version":"x.y.z"}`). Le frontend affiche la sienne dans le footer. Les deux viennent du champ `version` du `package.json` racine (règles de montée de version : `AGENTS.md`, section Versioning).
+La réponse contient la version de l'API (`{"status":"ok","version":"x.y.z"}`). Le frontend affiche la sienne dans le header, à côté du logo. Les deux viennent du champ `version` du `package.json` racine (règles de montée de version : `AGENTS.md`, section Versioning).
 
 Démarrer le frontend Angular dans un dernier terminal :
 
@@ -79,6 +79,7 @@ L'infrastructure (DynamoDB, Lambda, API Gateway, S3, CloudFront) est gérée par
 | `PUT`   | `/api/matches/:matchId/result`                    |
 | `GET`   | `/api/ranking?competitionId=comp1`                |
 | `GET`   | `/api/ranking?competitionId=comp1&matchdayId=md5` |
+| `GET`   | `/api/stats?competitionId=comp1`                  |
 
 Détail de chaque route dans `SPEC.md` ("Endpoints actuellement disponibles").
 

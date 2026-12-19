@@ -109,6 +109,15 @@ Cette règle est cohérente avec le tableau "Barème de Scoring des Pronostics" 
 
 Additionne, pour chaque joueur, les points de tous ses pronostics sur l'ensemble des journées demandées, trie par points décroissants, puis assigne un rang (`index + 1` après tri) — deux joueurs à égalité de points reçoivent donc des rangs différents, départagés arbitrairement par l'ordre des joueurs (règle d'égalité encore à définir, voir `SPEC.md`). Un joueur sans pronostic sur un match — ou sans aucun pronostic du tout — reste dans le classement avec 0 point plutôt que d'en être exclu (testé explicitement dans `scoring.spec.ts`) : c'est une règle produit volontaire (SPEC.md : "un joueur est quand même classé même s'il n'a pas pronostiqué tous les matchs"), implémentée en traitant une prédiction manquante comme un `scorePrediction` de 0 plutôt qu'en filtrant les joueurs en amont. Le classement est **recalculé à chaque requête** (`GET /api/ranking`), jamais stocké — cohérent avec la décision "pas de matérialisation" documentée dans `infra/terraform/README.md` : à l'échelle V1 (quelques joueurs, 182 matchs sur la saison), le recalcul complet est trivial en coût, et évite d'avoir à maintenir un mécanisme de mise à jour incrémentale (que faire quand un résultat est corrigé après coup ?).
 
+### Stats des joueurs (`buildPlayerStats`, `src/domain/stats.ts`)
+
+`GET /api/stats?competitionId=` renvoie, pour chaque joueur (`PlayerStats` dans `@org/models`) : nombre de pronostics notés, issues trouvées, nuls bien vus, points de bonus, journées gagnées et meilleure journée. Affichées sous le classement général (voir `docs/frontend.md`).
+
+- Seuls les matchs **qui ont un résultat** comptent : comme pour le classement, aucun pronostic d'une journée encore ouverte ne transparaît.
+- Les points viennent de `scoreBreakdown` (`@org/models`), qui découpe le barème en points d'issue et points de bonus ; `scorePrediction` en est la somme. Le barème n'existe donc toujours qu'à un seul endroit.
+- Une journée est « gagnée » par tous les joueurs à égalité au meilleur score, et par personne si ce meilleur score est 0.
+- Calculées à la demande, jamais stockées, pour la même raison que le classement. Testées dans `stats.spec.ts`.
+
 ## Verrouillage serveur et "fake auth"
 
 ### La journée active est vérifiée côté serveur, jamais fait confiance au client

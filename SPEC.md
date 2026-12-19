@@ -302,19 +302,20 @@ L'API est alors disponible sur `http://localhost:3333/api`; `GET /api/health` pe
 
 #### Endpoints actuellement disponibles
 
-| Méthode | Route                                     | Usage                                      |
-| ------- | ----------------------------------------- | ------------------------------------------ |
-| `GET`   | `/api/health`                             | Vérifier que l'API est disponible          |
-| `GET`   | `/api/competitions/:id`                   | Lire la compétition                        |
-| `GET`   | `/api/matchdays?competitionId=`           | Lister les journées et leurs matchs        |
-| `GET`   | `/api/matchdays/:id`                      | Lire une journée                           |
-| `GET`   | `/api/players`                            | Lister les joueurs                         |
-| `POST`  | `/api/auth/verify`                        | Vérifier le code d'un joueur (connexion)   |
-| `GET`   | `/api/predictions?playerId=&matchdayId=`  | Lire ses pronostics (`X-Player-Code`)      |
-| `PUT`   | `/api/predictions/:matchId`               | Créer ou modifier un pronostic actif       |
-| `POST`  | `/api/auth/admin`                         | Vérifier le code admin                     |
-| `PUT`   | `/api/matches/:matchId/result`            | Saisir un résultat (`X-Admin-Code`)        |
-| `GET`   | `/api/ranking?competitionId=&matchdayId=` | Lire le classement global ou d'une journée |
+| Méthode | Route                                     | Usage                                         |
+| ------- | ----------------------------------------- | --------------------------------------------- |
+| `GET`   | `/api/health`                             | Vérifier que l'API est disponible             |
+| `GET`   | `/api/competitions/:id`                   | Lire la compétition                           |
+| `GET`   | `/api/matchdays?competitionId=`           | Lister les journées et leurs matchs           |
+| `GET`   | `/api/matchdays/:id`                      | Lire une journée                              |
+| `GET`   | `/api/players`                            | Lister les joueurs                            |
+| `POST`  | `/api/auth/verify`                        | Vérifier le code d'un joueur (connexion)      |
+| `GET`   | `/api/predictions?playerId=&matchdayId=`  | Lire ses pronostics (`X-Player-Code`)         |
+| `PUT`   | `/api/predictions/:matchId`               | Créer ou modifier un pronostic actif          |
+| `POST`  | `/api/auth/admin`                         | Vérifier le code admin                        |
+| `PUT`   | `/api/matches/:matchId/result`            | Saisir un résultat (`X-Admin-Code`)           |
+| `GET`   | `/api/ranking?competitionId=&matchdayId=` | Lire le classement global ou d'une journée    |
+| `GET`   | `/api/stats?competitionId=`               | Stats par joueur (précision, bonus, journées) |
 
 ### Base de données — DynamoDB
 

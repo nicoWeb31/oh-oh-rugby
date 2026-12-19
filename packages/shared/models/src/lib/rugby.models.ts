@@ -59,3 +59,18 @@ export interface RankingEntry {
   points: number;
   rank: number;
 }
+
+/** Fun stats for one player, over the matches that already have a result. */
+export interface PlayerStats {
+  playerId: string;
+  displayName: string;
+  /** Predictions made on matches that have a result. */
+  predictedMatches: number;
+  correctOutcomes: number;
+  correctDraws: number;
+  bonusPoints: number;
+  /** Matchdays where the player had the best score (ties count for all). */
+  matchdayWins: number;
+  /** Best score on a single matchday, null without any prediction scored. */
+  bestMatchday: { label: string; points: number } | null;
+}

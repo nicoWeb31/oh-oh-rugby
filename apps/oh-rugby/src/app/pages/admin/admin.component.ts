@@ -24,7 +24,7 @@ interface Draft {
       </div>
 
       @if (!admin.code()) {
-        <div class="admin-login">
+        <div class="admin-login card">
           <p class="hint">Entre le code admin pour saisir les résultats.</p>
           <input
             type="password"
@@ -64,7 +64,7 @@ interface Draft {
             </div>
 
             @for (match of matchday.matches; track match.id) {
-              <div class="match-row">
+              <div class="match-row card">
                 <div class="teams">
                   <span class="team home">
                     {{ match.homeTeam }}
@@ -151,31 +151,15 @@ interface Draft {
         flex-direction: column;
         gap: 1.5rem;
       }
-      .page-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 2px solid var(--gold);
-        padding-bottom: 1rem;
-      }
-      .back {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 0.75rem;
-        letter-spacing: 2px;
-      }
-      .back:hover {
-        color: var(--gold);
-      }
       .label {
-        font-size: 1rem;
+        font-family: var(--font-display);
+        font-size: 1.15rem;
         font-weight: 900;
         letter-spacing: 2px;
         color: var(--gold);
       }
       .empty {
-        color: var(--muted);
-        font-size: 0.85rem;
+        color: var(--text-dim);
         text-align: center;
         padding: 2rem 0;
       }
@@ -183,136 +167,54 @@ interface Draft {
       .matchday-block {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.6rem;
       }
-      /* Thick gold rule + extra space so each matchday reads as its own
-         section when scrolling through several of them. */
+      /* Extra space and a gold rule so each matchday reads as its own section
+         when scrolling through several of them. */
       .matchday-block + .matchday-block {
-        margin-top: 1.5rem;
-        padding-top: 2rem;
-        border-top: 4px solid var(--gold);
+        margin-top: 1.25rem;
+        padding-top: 1.75rem;
+        border-top: 2px solid var(--gold);
       }
       /* Gold header band (scoreboard style) rather than plain gold text. */
       .matchday-title {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        padding: 0.5rem 0.75rem;
+        padding: 0.55rem 0.9rem;
+        border-radius: var(--radius-sm);
         background: var(--gold);
         color: var(--bg);
-        font-size: 1.1rem;
+        font-family: var(--font-display);
+        font-size: 1.25rem;
         font-weight: 900;
         letter-spacing: 3px;
       }
       .matchday-title .date {
-        font-size: 0.7rem;
-        color: var(--bg);
+        font-size: 0.85rem;
         font-weight: 700;
         letter-spacing: 1px;
       }
 
       .match-row {
-        border: 1px solid var(--border);
-        padding: 0.75rem;
+        padding: 0.9rem;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-      }
-      .teams {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        gap: 0.5rem;
-        font-size: 0.8rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      .team {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-      }
-      .team.home {
-        justify-content: flex-end;
-        text-align: right;
-      }
-      .team.away {
-        justify-content: flex-start;
-        text-align: left;
-      }
-      .team-logo {
-        width: 20px;
-        height: 20px;
-        flex-shrink: 0;
-      }
-      .vs {
-        font-size: 0.6rem;
-        letter-spacing: 2px;
-        color: var(--muted);
-        text-align: center;
-      }
-
-      .outcome-btns {
-        display: flex;
-        gap: 0.5rem;
-      }
-      .outcome-btn {
-        flex: 1;
-        padding: 0.4rem;
-        font-size: 0.7rem;
-        font-weight: 900;
-        letter-spacing: 2px;
-        background: transparent;
-        border: 1px solid var(--border);
-        color: var(--text);
-        cursor: pointer;
-      }
-      .outcome-btn:hover {
-        border-color: var(--gold);
-        color: var(--gold);
-      }
-      .outcome-btn.selected {
-        background: var(--gold);
-        border-color: var(--gold);
-        color: var(--bg);
-      }
-      .outcome-btn.draw.selected {
-        background: var(--red);
-        border-color: var(--red);
-        color: #fff;
-      }
-
-      .bonus-row {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-      }
-      .bonus-check {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.65rem;
-        letter-spacing: 1px;
-        cursor: pointer;
-        color: var(--muted);
-      }
-      .bonus-check input {
-        accent-color: var(--gold);
+        gap: 0.7rem;
       }
       .btn-save {
         margin-left: auto;
-        padding: 0.35rem 0.75rem;
-        font-size: 0.65rem;
-        font-weight: 900;
+        padding: 0.45rem 0.9rem;
+        font-size: 0.8rem;
         letter-spacing: 2px;
         background: var(--gold);
         color: var(--bg);
         border: none;
+        border-radius: var(--radius-sm);
         cursor: pointer;
       }
       .btn-save:disabled {
-        background: var(--border);
+        background: var(--surface-2);
         color: var(--muted);
         cursor: not-allowed;
       }
@@ -324,28 +226,23 @@ interface Draft {
         display: flex;
         flex-direction: column;
         gap: 1rem;
-        max-width: 320px;
+        max-width: 340px;
         margin: 0 auto;
         width: 100%;
+        padding: 1.75rem 1.5rem;
         text-align: center;
+      }
+      .admin-login .btn-save {
+        margin-left: 0;
+        padding: 0.7rem;
+        font-size: 0.9rem;
       }
       .hint {
-        font-size: 0.75rem;
-        color: var(--muted);
+        font-size: 0.95rem;
+        color: var(--text-dim);
       }
       .code-input {
-        background: var(--bg);
-        color: var(--text);
-        border: 1px solid var(--border);
-        padding: 0.6rem;
-        font-size: 0.9rem;
-        font-family: inherit;
         text-align: center;
-      }
-      .error {
-        color: var(--red);
-        font-size: 0.75rem;
-        letter-spacing: 1px;
       }
     `,
   ],

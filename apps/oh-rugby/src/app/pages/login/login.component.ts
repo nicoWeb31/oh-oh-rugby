@@ -8,8 +8,10 @@ import { PlayerService } from '../../services/player.service';
   imports: [FormsModule],
   template: `
     <div class="login-page">
-      <div class="login-card">
-        <span class="logo-oh">OH</span><span class="logo-rugby">RUGBY</span>
+      <div class="login-card card">
+        <div class="login-logo">
+          <span class="logo-oh">OH</span><span class="logo-rugby">RUGBY</span>
+        </div>
         <p class="hint">
           Choisis ton nom et entre ton code pour accéder à tes pronostics.
         </p>
@@ -49,53 +51,43 @@ import { PlayerService } from '../../services/player.service';
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 3rem 1rem;
+        padding: 3rem 0;
       }
       .login-card {
         display: flex;
         flex-direction: column;
         gap: 1rem;
         width: 100%;
-        max-width: 320px;
-        border: 2px solid var(--gold);
-        padding: 2rem 1.5rem;
+        max-width: 340px;
+        border-color: var(--gold);
+        padding: 2.25rem 1.75rem;
         text-align: center;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+      }
+      .login-logo {
+        font-family: var(--font-display);
       }
       .logo-oh {
-        font-size: 2rem;
+        font-size: 2.25rem;
         font-weight: 900;
         color: var(--gold);
         letter-spacing: -1px;
       }
       .logo-rugby {
-        font-size: 2rem;
+        font-size: 2.25rem;
         font-weight: 900;
         color: var(--text);
         letter-spacing: 2px;
       }
       .hint {
-        font-size: 0.75rem;
-        color: var(--muted);
+        font-size: 0.95rem;
+        color: var(--text-dim);
         margin-bottom: 0.5rem;
-      }
-      .player-select,
-      .code-input {
-        background: var(--bg);
-        color: var(--text);
-        border: 1px solid var(--border);
-        padding: 0.6rem;
-        font-size: 0.9rem;
-        font-family: inherit;
       }
       .code-input {
         text-align: center;
         letter-spacing: 2px;
         text-transform: uppercase;
-      }
-      .error {
-        color: var(--red);
-        font-size: 0.75rem;
-        letter-spacing: 1px;
       }
     `,
   ],

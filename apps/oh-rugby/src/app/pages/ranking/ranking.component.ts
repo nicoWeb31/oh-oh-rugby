@@ -41,7 +41,7 @@ interface StatCard {
         }
       </div>
 
-      <table class="leaderboard">
+      <table class="leaderboard card">
         <thead>
           <tr>
             <th>#</th>
@@ -75,7 +75,7 @@ interface StatCard {
           <h3>LES STATS</h3>
           <div class="stat-grid">
             @for (card of statCards(); track card.title) {
-              <div class="stat-card">
+              <div class="stat-card card">
                 <div class="stat-title">
                   <span class="stat-icon">{{ card.icon }}</span>
                   {{ card.title }}
@@ -103,26 +103,9 @@ interface StatCard {
         flex-direction: column;
         gap: 1.5rem;
       }
-      .page-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 2px solid var(--gold);
-        padding-bottom: 1rem;
-      }
-      .back {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 0.75rem;
-        letter-spacing: 2px;
-      }
-      .back:hover {
-        color: var(--gold);
-      }
       h2 {
-        font-size: 1.5rem;
-        font-weight: 900;
-        letter-spacing: 6px;
+        font-size: 1.75rem;
+        letter-spacing: 5px;
         color: var(--gold);
         margin: 0;
       }
@@ -131,18 +114,19 @@ interface StatCard {
         display: flex;
         flex-wrap: wrap;
         gap: 0.4rem;
-        overflow-x: auto;
-        padding-bottom: 0.25rem;
       }
       .tab {
-        font-size: 0.65rem;
-        font-weight: 900;
-        letter-spacing: 2px;
-        padding: 0.4rem 0.75rem;
-        border: 1px solid var(--border);
-        background: transparent;
-        color: var(--muted);
+        font-size: 0.8rem;
+        letter-spacing: 1.5px;
+        padding: 0.4rem 0.8rem;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text-dim);
         cursor: pointer;
+        transition:
+          border-color 0.15s,
+          color 0.15s;
       }
       .tab:hover {
         border-color: var(--gold);
@@ -156,39 +140,51 @@ interface StatCard {
 
       .leaderboard {
         width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 0;
+        overflow: hidden;
       }
       .leaderboard th {
-        font-size: 0.65rem;
-        letter-spacing: 3px;
+        font-family: var(--font-display);
+        font-size: 0.8rem;
+        font-weight: 700;
+        letter-spacing: 2px;
         color: var(--muted);
         text-align: left;
-        padding: 0.5rem;
+        padding: 0.75rem 1rem;
         border-bottom: 1px solid var(--border);
       }
+      .leaderboard th:last-child {
+        text-align: right;
+      }
       .leaderboard td {
-        padding: 0.9rem 0.5rem;
+        padding: 0.9rem 1rem;
         border-bottom: 1px solid var(--border);
       }
       .leaderboard tr:last-child td {
         border-bottom: none;
       }
-      .leaderboard tr.top1 {
-        background: rgba(232, 200, 74, 0.06);
+      .leaderboard tr.top1 td {
+        background: var(--gold-soft);
       }
 
       .rank {
-        font-size: 1.1rem;
+        font-family: var(--font-display);
+        font-size: 1.2rem;
+        font-weight: 900;
+        color: var(--text-dim);
         width: 2.5rem;
       }
       .player-name {
-        font-size: 1.1rem;
+        font-family: var(--font-display);
+        font-size: 1.25rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 2px;
       }
       .points {
-        font-size: 1.8rem;
+        font-family: var(--font-display);
+        font-size: 1.9rem;
         font-weight: 900;
         color: var(--gold);
         text-align: right;
@@ -196,71 +192,68 @@ interface StatCard {
         letter-spacing: -1px;
       }
       .leaderboard tr.top1 .points {
-        font-size: 2.2rem;
+        font-size: 2.3rem;
       }
 
       .stats {
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
-        margin-top: 1rem;
+        margin-top: 0.5rem;
       }
       h3 {
-        font-size: 0.75rem;
-        letter-spacing: 4px;
-        color: var(--muted);
+        font-size: 1rem;
+        letter-spacing: 3px;
+        color: var(--text-dim);
         margin: 0;
       }
       .stat-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
         gap: 0.75rem;
       }
       .stat-card {
-        background: var(--bg2);
-        border: 1px solid var(--border);
-        padding: 0.75rem 0.9rem;
+        padding: 0.9rem 1rem;
       }
       .stat-title {
-        font-size: 0.7rem;
+        font-family: var(--font-display);
+        font-size: 0.95rem;
         font-weight: 900;
-        letter-spacing: 2px;
+        letter-spacing: 1.5px;
         color: var(--gold);
       }
       .stat-icon {
-        margin-right: 0.3rem;
+        margin-right: 0.35rem;
       }
       .stat-hint {
-        font-size: 0.65rem;
+        font-size: 0.8rem;
         color: var(--muted);
-        margin: 0.15rem 0 0.5rem;
+        margin: 0.1rem 0 0.6rem;
       }
       .stat-card ol {
         list-style: none;
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        gap: 0.3rem;
       }
       .stat-card li {
         display: flex;
         justify-content: space-between;
         gap: 0.5rem;
-        font-size: 0.8rem;
+        font-size: 0.9rem;
+        color: var(--text-dim);
       }
       .stat-card li:first-child {
         font-weight: 700;
+        color: var(--text);
       }
       .stat-name {
         text-transform: uppercase;
         letter-spacing: 1px;
       }
       .stat-value {
-        color: var(--muted);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
-      }
-      .stat-card li:first-child .stat-value {
-        color: var(--text);
       }
     `,
   ],

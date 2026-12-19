@@ -48,7 +48,7 @@
 - [x] ~~`MatchService`~~ — inutile : les matchs sont imbriques dans `Matchday`
 - [x] `PredictionService` — lire / ecrire les pronostics d'un joueur via l'API
 - [x] `RankingService` — recuperer le classement (par journee et global) calcule par l'API
-- [x] `ScoringService` — calcul des points pour l'affichage (le classement officiel est calcule cote back)
+- [x] ~~`ScoringService`~~ — remplace par `scorePrediction` de `@org/models`, partage avec le back (le classement officiel reste calcule cote back)
 - [x] `PlayerService` — liste des joueurs, connexion par code, session en `localStorage`
 
 ### Pages et composants
@@ -145,12 +145,12 @@
 
 - [x] Deadline de saisie calculee explicitement en `Europe/Paris` (samedi 14h heure de Paris), identique cote API et cote front — `packages/shared/models/src/lib/matchday-status.ts`
 - [x] Factoriser le calcul du statut de journee dans `packages/shared/models`
-- [ ] Factoriser aussi le scoring (encore duplique entre `domain/scoring.ts` et `ScoringService`)
+- [x] Factoriser aussi le scoring dans `packages/shared/models` (`scorePrediction`)
 - [x] Proteger `PUT /api/matches/:matchId/result` et la page `/admin` (code admin `ADMIN_CODE`), et refuser un resultat sur une journee `UPCOMING`
 - [x] `GET /api/predictions` : exiger le code du joueur (plus de lecture des pronostics des autres avant la deadline)
 - [ ] Creer le secret GitHub `ADMIN_CODE` dans les environnements `dev` et `prod` (sinon la saisie des resultats est refusee)
 - [ ] Sortir les codes joueurs du depot (`players.seed.ts`)
 - [ ] Gerer les egalites au classement (rang partage ou critere de departage)
 - [ ] Seed : ne plus ecraser les resultats deja saisis dans les journees, et rejouer les `UnprocessedItems` de `BatchWriteItem`
-- [ ] Supprimer les residus du template Nx (`packages/shop/*`, `packages/api/products`, `product.model.ts`, `nx-welcome.ts`, dependances `axios` / React inutilisees)
+- [x] Supprimer les residus du template Nx (`packages/shop/*`, `packages/api/products`, `product.model.ts`, `nx-welcome.ts`, dependances `axios` / React inutilisees)
 - [ ] Tests d'integration des autres routes Express (controles d'acces deja couverts par `app.spec.ts`)

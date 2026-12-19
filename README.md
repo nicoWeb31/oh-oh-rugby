@@ -119,9 +119,7 @@ npm exec -- nx graph
 │   ├── oh-rugby/         - frontend Angular (S3 + CloudFront)
 │   └── back-oh-rugby/    - API Express (AWS Lambda + API Gateway)
 ├── packages/
-│   ├── shared/models/    - modèles TypeScript partagés front/back
-│   ├── shop/*            - résidus du template Nx, non utilisés par OhRugby
-│   └── api/products/     - résidu du template Nx, non utilisé par OhRugby
+│   └── shared/models/    - modèles et règles métier partagés front/back
 ├── infra/terraform/      - infrastructure AWS (dev / prod)
 ├── docs/                 - documentation par thème
 ├── SPEC.md               - spec produit / métier

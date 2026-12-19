@@ -49,6 +49,8 @@ L'API répond sur `http://localhost:3333/api` ; vérifier son état avec :
 curl http://localhost:3333/api/health
 ```
 
+La réponse contient la version de l'API (`{"status":"ok","version":"x.y.z"}`). Le frontend affiche la sienne dans le footer. Les deux viennent du champ `version` du `package.json` racine (règles de montée de version : `AGENTS.md`, section Versioning).
+
 Démarrer le frontend Angular dans un dernier terminal :
 
 ```bash
@@ -79,6 +81,29 @@ L'infrastructure (DynamoDB, Lambda, API Gateway, S3, CloudFront) est gérée par
 | `GET`   | `/api/ranking?competitionId=comp1&matchdayId=md5` |
 
 Détail de chaque route dans `SPEC.md` ("Endpoints actuellement disponibles").
+
+### Code de la page `/admin`
+
+La page `/admin` (saisie des résultats) demande un code admin partagé, lu par l'API dans la variable d'environnement `ADMIN_CODE`.
+
+| Environnement | D'où vient le code                                                                   |
+| ------------- | ------------------------------------------------------------------------------------ |
+| local         | `admin` par défaut (`npm run serve:back:local`, surchargeable avec `ADMIN_CODE=xxx`) |
+| `dev`, `prod` | secret GitHub `ADMIN_CODE` de l'environnement, jamais versionné                      |
+
+Définir ou changer le code de `dev` / `prod` :
+
+1. GitHub → Settings → Environments → `dev` (puis `prod`) → **Environment secrets** → Add secret : nom `ADMIN_CODE`, valeur = le code choisi.
+2. Relancer le déploiement de l'environnement : la Lambda ne prend la nouvelle valeur qu'au déploiement suivant.
+
+À savoir :
+
+- **Secret, pas Variable** : le workflow lit `secrets.ADMIN_CODE`. Rangé dans "Environment variables", il n'est pas lu.
+- Un secret GitHub ne se relit pas : en cas d'oubli, en redéfinir un.
+- Sans ce secret, la page refuse tous les codes (l'API est "fail closed").
+- Un code court ou facile à deviner (ex. `admin`) laisse n'importe qui modifier les résultats, donc le classement.
+
+Détails : `infra/terraform/README.md` (configuration GitHub) et `docs/backend.md` (contrôle côté API).
 
 Construire les applications de production :
 

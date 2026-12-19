@@ -57,7 +57,9 @@ Remplacez ensuite `REPLACE_WITH_AWS_ACCOUNT_ID` par votre account id AWS dans :
 ## Configuration GitHub (une fois)
 
 Créez deux [environnements GitHub](../../settings/environments) `dev` et
-`prod` sur le repo, et dans chacun ajoutez trois **secrets** (à ne jamais commiter ni logger) :
+`prod` sur le repo, et dans chacun ajoutez trois **secrets** (à ne jamais commiter ni logger).
+Ils vont dans **Environment secrets**, pas dans "Environment variables" : le
+workflow les lit via `secrets.*`, une variable du même nom serait ignorée.
 
 | Environnement | Secret                  | Valeur                                      |
 | ------------- | ----------------------- | ------------------------------------------- |
@@ -72,8 +74,10 @@ Créez deux [environnements GitHub](../../settings/environments) `dev` et
 résultats. Le workflow le passe à Terraform (`TF_VAR_admin_code`), qui le
 pose sur la Lambda. **Sans ce secret, la saisie des résultats est refusée**
 (l'API ne laisse rien passer quand la variable est vide). Pour le changer :
-modifier le secret puis relancer un déploiement. Exemple de génération :
-`openssl rand -hex 6`.
+modifier le secret puis relancer un déploiement. Un secret GitHub ne se
+relit pas : en cas d'oubli, en redéfinir un. Exemple de génération :
+`openssl rand -hex 6`. En local, le code est `admin` par défaut (voir le
+`README.md` racine).
 
 Pour `prod`, ajoutez idéalement une règle de protection (reviewers requis)
 sur l'environnement GitHub, pour valider manuellement chaque déploiement

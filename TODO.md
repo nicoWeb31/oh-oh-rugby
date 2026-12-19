@@ -148,7 +148,7 @@
 - [x] Factoriser aussi le scoring dans `packages/shared/models` (`scorePrediction`)
 - [x] Proteger `PUT /api/matches/:matchId/result` et la page `/admin` (code admin `ADMIN_CODE`), et refuser un resultat sur une journee `UPCOMING`
 - [x] `GET /api/predictions` : exiger le code du joueur (plus de lecture des pronostics des autres avant la deadline)
-- [ ] Creer le secret GitHub `ADMIN_CODE` dans les environnements `dev` et `prod` (sinon la saisie des resultats est refusee)
+- [ ] Creer le secret GitHub `ADMIN_CODE` dans les environnements `dev` et `prod` (Environment secrets, pas Variables ; sinon la saisie des resultats est refusee), puis redeployer
 - [ ] Sortir les codes joueurs du depot (`players.seed.ts`)
 - [ ] Gerer les egalites au classement (rang partage ou critere de departage)
 - [ ] Seed : ne plus ecraser les resultats deja saisis dans les journees, et rejouer les `UnprocessedItems` de `BatchWriteItem`

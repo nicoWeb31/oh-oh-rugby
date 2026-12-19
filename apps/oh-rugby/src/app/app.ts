@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { PlayerService } from './services/player.service';
 import { MatchdayService } from './services/matchday.service';
 import { RankingService } from './services/ranking.service';
+import { APP_VERSION } from '@org/models';
 
 @Component({
   imports: [RouterOutlet, RouterLink],
@@ -33,6 +34,7 @@ import { RankingService } from './services/ranking.service';
       <footer class="footer">
         <span>OH RUGBY © 2026</span>
         <span>TOP 14 PRONOSTICS</span>
+        <span>V{{ version }}</span>
       </footer>
     </div>
   `,
@@ -154,6 +156,7 @@ import { RankingService } from './services/ranking.service';
   ],
 })
 export class App {
+  readonly version = APP_VERSION;
   playerService = inject(PlayerService);
   private matchdayService = inject(MatchdayService);
   private rankingService = inject(RankingService);

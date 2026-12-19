@@ -34,6 +34,10 @@ Après le premier déploiement, chaque requête sur `dev` échouait avec `Runtim
 
 Le même commit a aussi corrigé la détection "suis-je en local ou sur Lambda ?". L'idiome classique `require.main === module` (« ce fichier est-il le point d'entrée du process, ou un import ? ») ne fonctionne pas ici car le runtime Node de Lambda charge le bundle CommonJS via un `import()` dynamique, ce qui fait que Node le considère comme la racine de son propre graphe de require — la condition était donc toujours vraie, y compris en Lambda, et démarrait un `app.listen()` inutile (et bloquant) à chaque cold start. La correction retenue teste `AWS_LAMBDA_FUNCTION_NAME`, une variable d'environnement uniquement présente dans un vrai environnement d'exécution Lambda — un signal fiable là où l'idiome générique ne l'était pas.
 
+### Version de l'API (`GET /api/health`)
+
+`GET /api/health` renvoie `{ "status": "ok", "version": "x.y.z" }`. La version est `APP_VERSION` de `@org/models`, lue dans le champ `version` du `package.json` racine : la même que celle affichée par le frontend. Front et back étant déployés séparément, comparer les deux permet de vérifier qu'ils sont à jour l'un par rapport à l'autre. Règles de montée de version : `AGENTS.md`, section Versioning. Testé dans `app.spec.ts`.
+
 ## Persistance — DynamoDB en single-table design
 
 ### Le principe
@@ -127,7 +131,7 @@ Cette route enregistre le résultat réel d'un match (issue + bonus obtenus), co
 
 `POST /api/auth/admin` permet à la page `/admin` de vérifier le code avant de l'enregistrer dans le navigateur.
 
-**D'où vient `ADMIN_CODE`** : du secret GitHub `ADMIN_CODE` de l'environnement (`dev` / `prod`), passé à Terraform par `TF_VAR_admin_code` dans `deploy.yml`, puis posé sur la Lambda (`modules/lambda`). Il n'est jamais versionné. En local, `npm run serve:back:local` utilise `admin` par défaut (surchargeable : `ADMIN_CODE=xxx npm run serve:back:local`). Même niveau de garantie que le code joueur : un frein, pas une authentification forte (code partagé, sans expiration).
+**D'où vient `ADMIN_CODE`** : du secret GitHub `ADMIN_CODE` de l'environnement (`dev` / `prod`), passé à Terraform par `TF_VAR_admin_code` dans `deploy.yml`, puis posé sur la Lambda (`modules/lambda`). Il n'est jamais versionné. Il doit être rangé dans les **Environment secrets** (pas les variables) et n'est pris en compte qu'au déploiement suivant (procédure : `README.md`, "Code de la page `/admin`"). En local, `npm run serve:back:local` utilise `admin` par défaut (surchargeable : `ADMIN_CODE=xxx npm run serve:back:local`). Même niveau de garantie que le code joueur : un frein, pas une authentification forte (code partagé, sans expiration).
 
 ### `GET /api/predictions` : uniquement ses propres pronostics
 

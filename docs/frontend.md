@@ -119,6 +119,10 @@ Chaque composant réutilise ces variables dans ses styles (`styles: [...]` en li
 
 Le header (`app.ts`) est responsive avec un point de rupture unique à 640px (`cff458f` — corrige un débordement du nom du joueur sur petit écran en faisant passer les liens de nav sur une seconde ligne).
 
+### Favicon
+
+`public/favicon.svg` remplace l'icône Nx générée par défaut : des poteaux en H blancs et un ballon de rugby doré qui passe au-dessus de la barre, sur le fond sombre de l'app (mêmes couleurs que `--bg` / `--gold`). Un seul fichier SVG, net à toutes les tailles, déclaré dans `index.html` (`type="image/svg+xml"`). Pas de `favicon.ico` de repli : les navigateurs récents gèrent tous le SVG, un très vieux navigateur affichera l'icône par défaut.
+
 ### Blasons d'équipe
 
 Chaque nom d'équipe (`match.homeTeam` / `match.awayTeam`, une simple `string` — voir `Match` dans `packages/shared/models`) est maintenant accompagné d'un petit blason SVG, sur `/matchday/:id` et `/admin`, pour rendre les cartes de match plus lisibles d'un coup d'œil qu'une liste de noms de club.

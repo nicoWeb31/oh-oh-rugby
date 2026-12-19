@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;900&family=Barlow:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700;900&family=Barlow:wght@400;500;700&display=swap');
 
 *,
 *::before,
@@ -8,14 +8,24 @@
   padding: 0;
 }
 
+/* Design tokens. Every text color here keeps at least a 4.5:1 contrast
+   ratio (WCAG AA) on --bg and --surface: --muted is 8:1, --red 5.4:1. */
 :root {
-  --bg: #0e0e12;
-  --bg2: #16161d;
-  --text: #f0ede8;
-  --gold: #e8c84a;
-  --red: #c0392b;
-  --muted: #666676;
-  --border: #2a2a38;
+  --bg: #0c0c11;
+  --surface: #16161f;
+  --surface-2: #1f1f2b;
+  --text: #f5f3ee;
+  --text-dim: #cfcfda;
+  --muted: #a5a5b8;
+  --border: #2f2f42;
+  --border-strong: #4a4a62;
+  --gold: #f2cf4f;
+  --gold-soft: rgba(242, 207, 79, 0.12);
+  --red: #ef5b47;
+  --red-strong: #c0392b;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
 }
 
 html,
@@ -27,68 +37,263 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+body {
+  background:
+    radial-gradient(
+      ellipse 80% 40% at 50% -10%,
+      rgba(242, 207, 79, 0.08),
+      transparent
+    ),
+    var(--bg);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
 
 h1,
 h2,
 h3,
 h4 {
-  font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+  font-family: var(--font-display);
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 2px;
 }
 
 button {
-  font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
+  font-family: var(--font-display);
   font-weight: 900;
   text-transform: uppercase;
 }
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons ---------- */
 
 .btn-primary {
   display: inline-block;
   background: var(--gold);
   color: var(--bg);
   border: none;
-  padding: 0.65rem 1.5rem;
-  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1.5rem;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
   font-weight: 900;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-  text-transform: uppercase;
-  transition: opacity 0.15s;
+  box-shadow: 0 6px 20px rgba(242, 207, 79, 0.18);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
 }
 .btn-primary:hover {
-  opacity: 0.85;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(242, 207, 79, 0.28);
+}
+.btn-primary:disabled {
+  background: var(--surface-2);
+  color: var(--muted);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
 }
 
 .btn-secondary {
   display: inline-block;
-  border: 1px solid var(--muted);
-  color: var(--muted);
-  padding: 0.5rem 1rem;
-  font-size: 0.7rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  padding: 0.55rem 1rem;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
   font-weight: 700;
-  letter-spacing: 3px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  font-family: 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif;
-  text-transform: uppercase;
-  transition: all 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
 }
 .btn-secondary:hover {
   border-color: var(--gold);
   color: var(--gold);
 }
 
+/* ---------- Page header (back link + title) ---------- */
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 2px solid var(--gold);
+  padding-bottom: 1rem;
+}
+.back {
+  color: var(--text-dim);
+  text-decoration: none;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  transition: color 0.15s;
+}
+.back:hover {
+  color: var(--gold);
+}
+
+/* ---------- Cards ---------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* ---------- Teams (matchday + admin) ---------- */
+
+.teams {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+}
+.team {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.team.home {
+  justify-content: flex-end;
+  text-align: right;
+}
+.team.away {
+  justify-content: flex-start;
+  text-align: left;
+}
+.team-logo {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.vs {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- Outcome picker (HOME / DRAW / AWAY) ---------- */
+
+.outcome-btns {
+  display: flex;
+  gap: 0.5rem;
+}
+.outcome-btn {
+  flex: 1;
+  padding: 0.6rem;
+  font-size: 0.85rem;
+  letter-spacing: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+.outcome-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.outcome-btn.selected {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--bg);
+}
+.outcome-btn.draw.selected {
+  background: var(--red-strong);
+  border-color: var(--red-strong);
+  color: #fff;
+}
+
+/* ---------- Bonus checkboxes ---------- */
+
+.bonus-row {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.bonus-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.bonus-check input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--gold);
+}
+
+/* ---------- Form fields ---------- */
+
+.player-select,
+.code-input {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.7rem;
+  font-size: 1rem;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+.player-select:focus,
+.code-input:focus {
+  border-color: var(--gold);
+  outline: none;
+}
+.code-input::placeholder {
+  color: var(--muted);
+}
+
+.error {
+  color: var(--red);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* ---------- Scrollbar ---------- */
+
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: var(--bg);
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border);
+  background: var(--border-strong);
+  border-radius: 3px;
 }

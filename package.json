@@ -1,6 +1,6 @@
 {
   "name": "@org/source",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "license": "MIT",
   "scripts": {
     "seed:dynamodb": "TS_NODE_PROJECT=tsconfig.base.json TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' TS_NODE_TRANSPILE_ONLY=true node -r ts-node/register -r tsconfig-paths/register apps/back-oh-rugby/src/scripts/seed.ts",

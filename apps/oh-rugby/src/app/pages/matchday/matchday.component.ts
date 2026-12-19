@@ -40,7 +40,7 @@ import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
 
         <div class="matches">
           @for (match of matchday()!.matches; track match.id) {
-            <div class="match-card" [class.locked]="isLocked()">
+            <div class="match-card card" [class.locked]="isLocked()">
               <div class="teams">
                 <span
                   class="team home"
@@ -179,107 +179,61 @@ import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
         flex-direction: column;
         gap: 1.5rem;
       }
-      .page-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        border-bottom: 2px solid var(--gold);
-        padding-bottom: 1rem;
-      }
-      .back {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 0.75rem;
-        letter-spacing: 2px;
-      }
-      .back:hover {
-        color: var(--gold);
-      }
       .header-center {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 0.25rem;
+        gap: 0.3rem;
       }
       .label {
-        font-size: 2rem;
+        font-family: var(--font-display);
+        font-size: 2.25rem;
         font-weight: 900;
+        line-height: 1;
         color: var(--gold);
       }
       .date {
-        font-size: 0.7rem;
-        color: var(--muted);
+        font-size: 0.85rem;
+        color: var(--text-dim);
       }
       .status-badge {
-        font-size: 0.6rem;
-        letter-spacing: 3px;
-        padding: 2px 8px;
+        font-family: var(--font-display);
+        font-size: 0.75rem;
         font-weight: 700;
+        letter-spacing: 2px;
+        padding: 0.1rem 0.6rem;
+        border-radius: 999px;
       }
       .status-badge.active {
         background: var(--gold);
         color: var(--bg);
       }
       .status-badge.locked {
-        border: 1px solid var(--muted);
-        color: var(--muted);
+        border: 1px solid var(--border-strong);
+        color: var(--text-dim);
       }
       .status-badge.upcoming {
-        border: 1px solid var(--border);
-        color: var(--border);
+        border: 1px dashed var(--border-strong);
+        color: var(--muted);
       }
 
       .matches {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.85rem;
       }
       .match-card {
-        border: 1px solid var(--border);
-        padding: 1rem;
+        padding: 1.1rem;
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.85rem;
+        transition: border-color 0.15s;
       }
-      .match-card.locked {
-        border-color: var(--border);
-      }
-      .teams {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        gap: 0.5rem;
-      }
-      .team {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.85rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 1px;
-      }
-      .team.home {
-        justify-content: flex-end;
-        text-align: right;
-      }
-      .team.away {
-        justify-content: flex-start;
-        text-align: left;
+      .match-card:not(.locked):hover {
+        border-color: var(--border-strong);
       }
       .team.winner {
         color: var(--gold);
-      }
-      .team-logo {
-        width: 22px;
-        height: 22px;
-        flex-shrink: 0;
-      }
-      .vs {
-        font-size: 0.6rem;
-        letter-spacing: 2px;
-        color: var(--muted);
-        text-align: center;
       }
 
       .result-row {
@@ -287,108 +241,80 @@ import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
         align-items: center;
         justify-content: center;
         gap: 0.5rem;
-        font-size: 0.7rem;
       }
       .result-outcome {
-        color: var(--muted);
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        font-weight: 700;
         letter-spacing: 2px;
+        color: var(--text-dim);
       }
       .bonus-tag {
-        font-size: 0.6rem;
-        background: var(--red);
+        font-family: var(--font-display);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 1px;
+        background: var(--red-strong);
         color: #fff;
-        padding: 1px 5px;
+        padding: 0.05rem 0.45rem;
+        border-radius: 4px;
       }
       .bonus-tag.pred {
-        background: var(--border);
+        background: var(--surface-2);
+        border: 1px solid var(--border-strong);
+        color: var(--text-dim);
       }
 
       .prediction-row {
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
-      }
-      .outcome-btns {
-        display: flex;
-        gap: 0.5rem;
-      }
-      .outcome-btn {
-        flex: 1;
-        padding: 0.5rem;
-        font-size: 0.75rem;
-        font-weight: 900;
-        letter-spacing: 2px;
-        background: transparent;
-        border: 1px solid var(--border);
-        color: var(--text);
-        cursor: pointer;
-        transition: all 0.1s;
-      }
-      .outcome-btn:hover {
-        border-color: var(--gold);
-        color: var(--gold);
-      }
-      .outcome-btn.selected {
-        background: var(--gold);
-        border-color: var(--gold);
-        color: var(--bg);
-      }
-      .outcome-btn.draw.selected {
-        background: var(--red);
-        border-color: var(--red);
-        color: #fff;
-      }
-
-      .bonus-row {
-        display: flex;
-        gap: 1rem;
-      }
-      .bonus-check {
-        display: flex;
-        align-items: center;
-        gap: 0.4rem;
-        font-size: 0.7rem;
-        letter-spacing: 1px;
-        cursor: pointer;
-        color: var(--muted);
-      }
-      .bonus-check input {
-        accent-color: var(--gold);
+        gap: 0.65rem;
       }
 
       .pred-display {
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        font-size: 0.75rem;
-        color: var(--muted);
+        padding: 0.55rem 0.75rem;
+        border-radius: var(--radius-sm);
+        background: var(--surface-2);
+        color: var(--text-dim);
       }
       .pred-display.correct {
+        background: var(--gold-soft);
         color: var(--gold);
       }
       .pred-outcome {
+        font-family: var(--font-display);
+        font-size: 0.9rem;
         font-weight: 700;
         letter-spacing: 2px;
       }
       .match-pts {
         margin-left: auto;
+        font-family: var(--font-display);
+        font-size: 1.05rem;
         font-weight: 900;
         font-variant-numeric: tabular-nums;
       }
       .no-pred {
         color: var(--muted);
-        font-size: 1rem;
       }
 
       .save-bar {
+        position: sticky;
+        bottom: 0;
         display: flex;
         align-items: center;
         gap: 1rem;
+        padding: 0.9rem 0;
         border-top: 1px solid var(--border);
-        padding-top: 1rem;
+        background: var(--bg);
       }
       .save-hint {
-        font-size: 0.75rem;
+        font-family: var(--font-display);
+        font-size: 0.9rem;
+        font-weight: 700;
         color: var(--gold);
         opacity: 0;
         transition: opacity 0.3s;
@@ -401,20 +327,26 @@ import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
         display: flex;
         justify-content: space-between;
         align-items: center;
-        border-top: 2px solid var(--gold);
-        padding-top: 1rem;
-        font-size: 0.8rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid var(--gold);
+        border-radius: var(--radius);
+        background: var(--gold-soft);
+        font-family: var(--font-display);
+        font-size: 1rem;
+        font-weight: 700;
         letter-spacing: 2px;
       }
       .total-pts {
-        font-size: 2rem;
+        font-size: 2.25rem;
         font-weight: 900;
         color: var(--gold);
       }
       .not-found {
         text-align: center;
-        color: var(--muted);
+        color: var(--text-dim);
         padding: 3rem;
+        font-family: var(--font-display);
+        font-weight: 700;
         letter-spacing: 4px;
       }
     `,

@@ -107,17 +107,31 @@ Le style "arcade vintage" (référence Jonah Lomu Rugby 1997, `SPEC.md`) est imp
 
 ```css
 :root {
-  --bg: #0e0e12;
-  --gold: #e8c84a;
-  --red: #c0392b;
-  --muted: #666676;
-  --border: #2a2a38;
+  --bg: #0c0c11; /* fond */
+  --surface: #16161f; /* cartes */
+  --surface-2: #1f1f2b; /* champs, boutons au repos */
+  --text: #f5f3ee;
+  --text-dim: #cfcfda; /* texte secondaire */
+  --muted: #a5a5b8; /* libellés */
+  --border: #2f2f42;
+  --border-strong: #4a4a62;
+  --gold: #f2cf4f;
+  --red: #ef5b47; /* texte (erreurs) */
+  --red-strong: #c0392b; /* fond avec texte blanc */
 }
 ```
 
-Chaque composant réutilise ces variables dans ses styles (`styles: [...]` en ligne dans le décorateur `@Component`, pas de fichiers `.css` séparés) — c'est un choix de compacité pour un projet de cette taille, pas une contrainte technique. Deux polices Google Fonts (`Barlow Condensed` en 900 pour les titres/boutons, `Barlow` pour le texte courant) donnent le côté condensé/typo bold "arcade". Il n'y a pas de framework CSS (pas de Tailwind, pas de composants Material) : tout est écrit à la main, cohérent avec l'esprit "dense, sans blancs excessifs" demandé par la spec.
+**Contraste** : la refonte visuelle (v0.4.0) a été faite parce que certains textes se lisaient mal. L'ancien gris secondaire (`#666676`) n'avait qu'un ratio de 3,4:1 sur le fond, sous le minimum WCAG AA (4,5:1), et était souvent utilisé en 0,55–0,65 rem ; le badge « À VENIR » était écrit dans la couleur des bordures (1,4:1), et les journées terminées étaient à 50 % d'opacité. Désormais, toute couleur de texte garde au moins 4,5:1 sur `--bg` et `--surface` (`--muted` : 8:1), aucun texte ne descend sous 0,7 rem, et plus aucun texte n'est estompé par opacité. Les éléments interactifs ont un contour de focus doré (`:focus-visible`).
+
+**Styles partagés** : les éléments identiques sur plusieurs pages sont définis une seule fois dans `styles.css` : `.page-header` / `.back`, `.card` (surface arrondie), `.teams` / `.team` / `.vs` / `.team-logo`, `.outcome-btns` / `.outcome-btn` (DOM / NUL / EXT), `.bonus-row` / `.bonus-check`, les champs `.player-select` / `.code-input`, `.error`, `.btn-primary` / `.btn-secondary`. Les composants ne gardent que leurs styles propres.
+
+Chaque composant réutilise ces variables dans ses styles propres (`styles: [...]` en ligne dans le décorateur `@Component`, pas de fichiers `.css` séparés) — c'est un choix de compacité pour un projet de cette taille, pas une contrainte technique. Deux polices Google Fonts (`Barlow Condensed` en 900 pour les titres/boutons, `Barlow` pour le texte courant) donnent le côté condensé/typo bold "arcade". Il n'y a pas de framework CSS (pas de Tailwind, pas de composants Material) : tout est écrit à la main, cohérent avec l'esprit "dense, sans blancs excessifs" demandé par la spec.
 
 Le header (`app.ts`) est responsive avec un point de rupture unique à 640px (`cff458f` — corrige un débordement du nom du joueur sur petit écran en faisant passer les liens de nav sur une seconde ligne).
+
+### Favicon
+
+`public/favicon.svg` remplace l'icône Nx générée par défaut : des poteaux en H blancs et un ballon de rugby doré qui passe au-dessus de la barre, sur le fond sombre de l'app (mêmes couleurs que `--bg` / `--gold`). Un seul fichier SVG, net à toutes les tailles, déclaré dans `index.html` (`type="image/svg+xml"`). Pas de `favicon.ico` de repli : les navigateurs récents gèrent tous le SVG, un très vieux navigateur affichera l'icône par défaut.
 
 ### Blasons d'équipe
 

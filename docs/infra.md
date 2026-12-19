@@ -171,8 +171,8 @@ tant que le cache se reconstruit) est négligeable face à la simplicité.
 l'onglet Actions, jamais automatiquement à chaque déploiement. Raison
 documentée dans `infra/terraform/README.md` : le script de seed **écrase**
 les items existants. Si un déploiement le relançait automatiquement à chaque
-push, il effacerait silencieusement les vrais pronostics des joueurs dès
-qu'un déploiement suivrait une saisie réelle. Un déclenchement manuel n'est
+push, il effacerait silencieusement les résultats de matchs déjà saisis
+(imbriqués dans les items journée) à chaque déploiement. Un déclenchement manuel n'est
 pas une négligence ici — c'est un garde-fou volontaire sur une opération
 destructive.
 

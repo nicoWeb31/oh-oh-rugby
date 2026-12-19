@@ -148,6 +148,54 @@ describe('getMatchdayStatus', () => {
       MatchdayStatus.LOCKED,
     );
   });
+
+  // Deadlines are French time whatever the machine timezone (UTC on Lambda).
+  describe('in winter (UTC+1)', () => {
+    const winter = { ...matchday, date: '2026-12-19' }; // Saturday
+
+    it('opens on Monday 00:00 Paris time', () => {
+      expect(getMatchdayStatus(winter, new Date('2026-12-13T22:59:59Z'))).toBe(
+        MatchdayStatus.UPCOMING,
+      );
+      expect(getMatchdayStatus(winter, new Date('2026-12-13T23:00:00Z'))).toBe(
+        MatchdayStatus.ACTIVE,
+      );
+    });
+
+    it('locks on Saturday 14:00 Paris time (13:00 UTC)', () => {
+      expect(getMatchdayStatus(winter, new Date('2026-12-19T12:59:59Z'))).toBe(
+        MatchdayStatus.ACTIVE,
+      );
+      expect(getMatchdayStatus(winter, new Date('2026-12-19T13:00:00Z'))).toBe(
+        MatchdayStatus.LOCKED,
+      );
+    });
+  });
+
+  describe('in summer (UTC+2)', () => {
+    const summer = { ...matchday, date: '2026-09-05' }; // Saturday
+
+    it('locks on Saturday 14:00 Paris time (12:00 UTC)', () => {
+      expect(getMatchdayStatus(summer, new Date('2026-09-05T11:59:59Z'))).toBe(
+        MatchdayStatus.ACTIVE,
+      );
+      expect(getMatchdayStatus(summer, new Date('2026-09-05T12:00:00Z'))).toBe(
+        MatchdayStatus.LOCKED,
+      );
+    });
+  });
+
+  it('uses the right offset right after the autumn DST switch', () => {
+    // Clocks go back on Sunday 2026-10-25: the following Monday 00:00 is
+    // already CET (UTC+1), not CEST.
+    const md = { ...matchday, date: '2026-10-31' };
+    expect(getMatchdayStatus(md, new Date('2026-10-25T22:59:59Z'))).toBe(
+      MatchdayStatus.UPCOMING,
+    );
+    expect(getMatchdayStatus(md, new Date('2026-10-25T23:00:00Z'))).toBe(
+      MatchdayStatus.ACTIVE,
+    );
+  });
 });
 
 describe('findMatch', () => {

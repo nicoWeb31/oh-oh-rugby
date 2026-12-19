@@ -10,8 +10,10 @@ import { MOCK_COMPETITION, MOCK_MATCHDAYS } from '../data/matchdays.seed';
 import { MOCK_PLAYER_CODES, MOCK_PLAYERS } from '../data/players.seed';
 import { MOCK_PREDICTIONS } from '../data/predictions.seed';
 
-// One-off script to populate a fresh DynamoDB table with demo data.
-// Usage: DYNAMODB_TABLE=oh-rugby-dev AWS_REGION=eu-west-3 npx tsx apps/back-oh-rugby/src/scripts/seed.ts
+// One-off script to populate a fresh DynamoDB table. Overwrites every item it
+// writes (PutRequest, not merge): re-running it erases recorded match results.
+// Usage: DYNAMODB_TABLE=oh-rugby-dev AWS_REGION=eu-west-3 npm run seed:dynamodb
+//        (or `npm run seed:dynamodb:local` against DynamoDB Local)
 async function seed() {
   const items = [
     {

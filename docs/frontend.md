@@ -4,7 +4,7 @@ Application Angular (standalone components, signals) qui consomme l'API décrite
 
 ## En bref
 
-L'app est un Angular moderne (standalone, signals, pas de `NgModule`) avec 5 pages en lazy-loading (login, dashboard, journée, classement, admin). L'accès aux pages joueur est filtré par une "fake auth" côté client (un code statique par joueur), **la vraie vérification se fait côté serveur** à chaque écriture — le guard Angular n'est qu'un confort d'ergonomie, pas une protection. L'URL de l'API est injectée au build selon l'environnement (local / dev / prod). Le statut d'une journée et le score d'un pronostic sont **recalculés côté client** pour un affichage réactif immédiat, en duplication assumée du calcul serveur (source de vérité) — ce qui a déjà causé un bug de désynchronisation réel. La direction artistique "arcade" est en CSS custom properties écrites à la main, sans framework. Les tests couvrent uniquement les deux morceaux de logique pure (pipe de date, service de scoring), rien côté composants.
+L'app est un Angular moderne (standalone, signals, pas de `NgModule`) avec 5 pages en lazy-loading (login, dashboard, journée, classement, admin). L'accès aux pages joueur est filtré par une "fake auth" côté client (un code statique par joueur), **la vraie vérification se fait côté serveur** à chaque écriture — le guard Angular n'est qu'un confort d'ergonomie, pas une protection. L'URL de l'API est injectée au build selon l'environnement (local / dev / prod). Le statut d'une journée est calculé côté client avec **la même fonction que le serveur** (`@org/models`, heure de Paris) ; le score d'un pronostic est recalculé côté client pour un affichage immédiat, en duplication assumée du calcul serveur (source de vérité). La direction artistique "arcade" est en CSS custom properties écrites à la main, sans framework. Les tests couvrent uniquement les deux morceaux de logique pure (pipe de date, service de scoring), rien côté composants.
 
 ## Architecture générale
 
@@ -37,7 +37,7 @@ Mécanisme :
 - Chaque joueur a un **code statique** (partagé oralement dans le groupe), stocké côté backend et jamais renvoyé par `GET /api/players`.
 - `/login` : l'utilisateur choisit son nom dans un `<select>`, tape son code, l'app appelle `POST /api/auth/verify`. En cas de succès, `{playerId, code}` est écrit dans `localStorage` (`PlayerService`).
 - `authGuard` (fonctionnel, `CanActivateFn`) protège `''`, `matchday/:id` et `ranking` : il vérifie juste la **présence** d'un couple `{playerId, code}` en `localStorage` (`hasStoredAuth()`), de façon synchrone, pour ne pas dépendre d'un appel réseau avant de décider d'autoriser la navigation.
-- `/admin` **n'a volontairement aucun guard** : n'importe qui peut y saisir les résultats des matchs. C'est un choix assumé pour le MVP (petit groupe de confiance, pas d'utilisateurs malveillants attendus), documenté dans le commit et repris dans `app.routes.ts` par un commentaire explicite.
+- `/admin` n'utilise pas le guard joueur : la page demande le **code admin** (vérifié par `POST /api/auth/admin`), le garde dans `localStorage` (`AdminService`) et l'envoie dans l'en-tête `X-Admin-Code` à chaque saisie. Si l'API répond 401 (code changé), le code est oublié et le formulaire réapparaît. Comme pour les joueurs, la vraie vérification est côté serveur.
 
 **Pourquoi ce niveau de protection suffit (pour l'instant)** : la vraie barrière n'est pas le guard Angular — n'importe qui peut appeler l'API directement avec `curl` en contournant totalement le frontend — mais la vérification du code **côté serveur**, refaite à chaque écriture (`PUT /api/predictions/:matchId` exige le code à nouveau). Le guard ne fait qu'éviter qu'un visiteur non connecté atterrisse sur une page inutile pour lui ; il ne protège rien qui compte.
 
@@ -71,11 +71,13 @@ Le remplacement de fichier au build est déclaré dans `project.json` via `fileR
 
 ### Statut d'une journée (upcoming / active / locked)
 
-`MatchdayService.getStatus()` recalcule le statut **côté client**, purement à partir de la date de la journée et de l'horloge du navigateur :
+`MatchdayService.getStatus()` calcule le statut **côté client** à partir de la date de la journée et de l'horloge du navigateur, en déléguant à `getMatchdayStatus()` de `@org/models` — exactement la fonction utilisée par l'API. Les bornes sont toujours exprimées en **heure de Paris**, quel que soit le fuseau du navigateur :
 
 - `UPCOMING` avant le lundi de la semaine des matchs ;
 - `ACTIVE` du lundi au samedi 14h ;
-- `LOCKED` après samedi 14h (commit `dc6b248` — la fenêtre était initialement calée sur vendredi 23:59, puis sur samedi midi, pour coller à l'horaire réel des matchs qui démarrent le samedi).
+- `LOCKED` après samedi 14h (la fenêtre était initialement calée sur vendredi 23:59, puis sur samedi midi au commit `dc6b248`, puis sur 14h au commit `f146686`, pour coller à l'horaire réel des matchs qui démarrent le samedi).
+
+Avant la mise en commun, le front calculait dans le fuseau du navigateur et le back dans celui de la Lambda (UTC) : l'API acceptait encore des pronostics 1 à 2 h après le verrouillage affiché. Voir `docs/backend.md`, "Statut d'une journée".
 
 **Important** : ce calcul frontend est **indicatif seulement**, il sert à afficher l'état et à verrouiller l'UI (masquer les boutons de saisie). La règle qui compte réellement est réappliquée côté backend à chaque écriture de pronostic (`docs/backend.md`) — sans ça, un utilisateur pourrait contourner le verrouillage en modifiant le JS chargé dans son navigateur. Le commit `5a12302` a d'ailleurs révélé un bug où le backend gardait encore l'ancien horaire (vendredi 23:59) après que le front soit passé à la deadline du samedi : les pronostics étaient silencieusement rejetés côté serveur entre vendredi soir et samedi midi. Ça illustre bien pourquoi une règle métier dupliquée entre deux couches doit être changée aux deux endroits à la fois.
 
@@ -91,7 +93,7 @@ C'est une duplication volontaire et acceptée du calcul : le frontend l'utilise 
 
 ### Page `/admin` — saisie des résultats
 
-Ajoutée par le commit `12a10a0` pour débloquer toute la boucle pronostic → score → classement, restée inerte jusque-là faute d'un endroit où saisir `Match.result`. Réutilise volontairement le même pattern visuel que `MatchdayComponent` (boutons DOM/NUL/EXT, cases à cocher bonus) pour ne pas réinventer un second style d'interaction. Aucune protection par guard (voir section Authentification), et un signal local `savedId` affiche une coche ✓ pendant 2 secondes après une sauvegarde réussie — corrigé une fois (commit `245a821`) pour que la coche ne s'affiche qu'après confirmation réelle du serveur (`onDone(success)` dans le callback de `subscribe`), pas de façon optimiste dès l'envoi de la requête.
+Ajoutée par le commit `12a10a0` pour débloquer toute la boucle pronostic → score → classement, restée inerte jusque-là faute d'un endroit où saisir `Match.result`. Réutilise volontairement le même pattern visuel que `MatchdayComponent` (boutons DOM/NUL/EXT, cases à cocher bonus) pour ne pas réinventer un second style d'interaction. Protégée par le code admin (voir section Authentification), et un signal local `savedId` affiche une coche ✓ pendant 2 secondes après une sauvegarde réussie — corrigé une fois (commit `245a821`) pour que la coche ne s'affiche qu'après confirmation réelle du serveur (`onDone(success)` dans le callback de `subscribe`), pas de façon optimiste dès l'envoi de la requête.
 
 ## Direction artistique
 
@@ -149,5 +151,5 @@ Aucun test d'intégration (composant + service + HTTP mocké) ni end-to-end n'ex
 - **Pas de vraie authentification** — voir section dédiée ; explicitement hors périmètre V1 (`SPEC.md`).
 - **Pas de gestion d'erreurs UI** : tous les services font `console.error(...)` dans le `error` du `subscribe` HTTP et s'arrêtent là — aucun message affiché à l'utilisateur en cas d'échec réseau (`TODO.md`, Phase 4 : "Gérer les états de chargement et les erreurs dans l'UI" reste non coché).
 - **Pas d'indicateur de chargement** : aucun spinner ni état "loading" pendant les appels HTTP (hormis le bouton "..." de `/login`).
-- **Duplication du calcul de statut de journée et du scoring** entre front et back, assumée pour l'instant (affichage réactif immédiat) mais qui a déjà causé un bug de désynchronisation (`5a12302`) — à surveiller à chaque futur changement de règle métier.
+- **Duplication du calcul de score** entre front et back (`ScoringService` / `domain/scoring.ts`), assumée pour l'affichage immédiat mais qui a déjà causé un bug de désynchronisation (`5a12302`). Le statut de journée, lui, est désormais partagé via `@org/models` ; le score pourrait suivre le même chemin.
 - **`nx-welcome.ts`** : fichier mort, jamais importé, laissé en place sans conséquence.

@@ -2,7 +2,7 @@
 
 ## Decisions a prendre avant de coder
 
-- [x] Definir le bareme de points — issue correcte : 3 pts, bonus offensif : 1 pt, bonus defensif : 1 pt (max 5 pts/match, bonus valides seulement si issue correcte)
+- [x] Definir le bareme de points — victoire correcte : 3 pts, nul correct : 4 pts, +1 pt par bonus (offensif / defensif) correctement prevu, attribue ou non (max 6 pts/match, bonus valides seulement si issue correcte) — voir `SPEC.md`
 - [x] Direction artistique : style vintage jeu video arcade (ref. Jonah Lomu Rugby 1997) — typo bold/condensee, couleurs saturees, UI dense, leaderboard style arcade
 - [x] Stack backend : API REST Express sur AWS Lambda, exposee par API Gateway HTTP API, avec DynamoDB comme base de donnees
 - [x] Infrastructure : Terraform ; region AWS cible : `eu-west-3` (Paris) ; environnements : `dev` et `prod`
@@ -23,15 +23,15 @@
 
 ### Modeles partages (`packages/shared/models`)
 
-- [ ] Creer le type `Competition`
-- [ ] Creer le type `Matchday`
-- [ ] Creer le type `Match`
-- [ ] Creer le type `Player`
-- [ ] Creer le type `Prediction`
-- [ ] Creer le type `RankingEntry`
-- [ ] Creer l'enum `MatchOutcome` (`HOME` | `DRAW` | `AWAY`)
-- [ ] Creer l'enum `MatchdayStatus` (`UPCOMING` | `ACTIVE` | `LOCKED`)
-- [ ] Exporter tous les types depuis l'index public de la lib
+- [x] Creer le type `Competition`
+- [x] Creer le type `Matchday`
+- [x] Creer le type `Match` (+ `MatchResult`)
+- [x] Creer le type `Player`
+- [x] Creer le type `Prediction`
+- [x] Creer le type `RankingEntry`
+- [x] Creer l'enum `MatchOutcome` (`HOME` | `DRAW` | `AWAY`)
+- [x] Creer l'enum `MatchdayStatus` (`UPCOMING` | `ACTIVE` | `LOCKED`)
+- [x] Exporter tous les types depuis l'index public de la lib
 
 ### Donnees mockees
 
@@ -41,27 +41,29 @@
 - [x] Definir des pronostics existants dans l'API
 - [x] Deplacer les donnees de demonstration du frontend vers `apps/back-oh-rugby/src/data/`
 
-### Services (interface identique a ce que l'API exposera plus tard)
+### Services
 
-- [ ] `CompetitionService` — recuperer la competition active
-- [ ] `MatchdayService` — lister les journees, recuperer une journee, calculer son statut
-- [ ] `MatchService` — recuperer les matchs d'une journee
-- [ ] `PredictionService` — lire / ecrire les pronostics d'un joueur (en memoire pour le MVP)
-- [ ] `RankingService` — calculer et recuperer le classement (par journee et global)
-- [ ] `ScoringService` — logique de calcul des points (issue correcte : 3 pts, bonus offensif/defensif : 1 pt chacun, bonus valides seulement si issue correcte)
+- [x] ~~`CompetitionService`~~ — fusionne dans `MatchdayService` (signal `competition`)
+- [x] `MatchdayService` — lister les journees, recuperer une journee, calculer son statut, saisir un resultat
+- [x] ~~`MatchService`~~ — inutile : les matchs sont imbriques dans `Matchday`
+- [x] `PredictionService` — lire / ecrire les pronostics d'un joueur via l'API
+- [x] `RankingService` — recuperer le classement (par journee et global) calcule par l'API
+- [x] `ScoringService` — calcul des points pour l'affichage (le classement officiel est calcule cote back)
+- [x] `PlayerService` — liste des joueurs, connexion par code, session en `localStorage`
 
 ### Pages et composants
 
-- [ ] Page dashboard : competition active + journee courante
-- [ ] Page calendrier : liste des journees avec leur statut (upcoming / active / locked)
-- [ ] Page journee : liste des matchs + formulaire de pronostics
-  - [ ] Composant carte match
-  - [ ] Composant saisie pronostic (issue + bonus)
-  - [ ] Indicateur visuel du statut de la journee
-  - [ ] Verrouillage du formulaire si journee non active
-- [ ] Page classement
-  - [ ] Onglet classement global cumule
-  - [ ] Onglet classement par journee
+- [x] Page dashboard : competition active + journee courante + liste des journees avec leur statut (upcoming / active / locked)
+- [x] Page journee : liste des matchs + formulaire de pronostics
+  - [x] Carte match (avec blasons generes)
+  - [x] Saisie pronostic (issue + bonus)
+  - [x] Indicateur visuel du statut de la journee
+  - [x] Verrouillage du formulaire si journee non active
+- [x] Page classement
+  - [x] Onglet classement global cumule
+  - [x] Onglet classement par journee
+- [x] Page login (code par joueur)
+- [x] Page `/admin` : saisie des resultats
 
 ---
 
@@ -124,15 +126,31 @@
 
 - [x] Remplacer les mocks par de vrais appels HTTP
 - [ ] Gerer les etats de chargement et les erreurs dans l'UI
-- [ ] Tester le flux complet en local (Lambda dev + Angular dev)
-- [ ] Tester le flux complet sur `dev` AWS
+- [x] Tester le flux complet en local (Express + DynamoDB Local + Angular dev)
+- [x] Tester le flux complet sur `dev` AWS
 
 ---
 
 ## Phase 5 — Deploiement
 
 - [x] Documenter la procedure de deploiement manuel — `infra/terraform/README.md` ; le deploiement applicatif est desormais automatise via GitHub Actions (`deploy-dev.yml` sur push `develop`, `deploy-prod.yml` sur push `main`), seul le bootstrap initial reste manuel
-- [ ] Deployer l'infra Terraform sur `dev` — necessite le bootstrap (identifiants AWS) puis un push sur `develop`
-- [ ] Deployer l'application sur `dev` (front + back) — automatique une fois le bootstrap fait
-- [ ] Valider le flux complet sur `dev`
-- [ ] Deployer sur `prod`
+- [x] Deployer l'infra Terraform sur `dev`
+- [x] Deployer l'application sur `dev` (front + back)
+- [x] Valider le flux complet sur `dev`
+- [x] Deployer sur `prod` — en service avec de vrais joueurs depuis le debut de la saison 2026-2027
+
+---
+
+## Dette et corrections identifiees
+
+- [x] Deadline de saisie calculee explicitement en `Europe/Paris` (samedi 14h heure de Paris), identique cote API et cote front — `packages/shared/models/src/lib/matchday-status.ts`
+- [x] Factoriser le calcul du statut de journee dans `packages/shared/models`
+- [ ] Factoriser aussi le scoring (encore duplique entre `domain/scoring.ts` et `ScoringService`)
+- [x] Proteger `PUT /api/matches/:matchId/result` et la page `/admin` (code admin `ADMIN_CODE`), et refuser un resultat sur une journee `UPCOMING`
+- [x] `GET /api/predictions` : exiger le code du joueur (plus de lecture des pronostics des autres avant la deadline)
+- [ ] Creer le secret GitHub `ADMIN_CODE` dans les environnements `dev` et `prod` (sinon la saisie des resultats est refusee)
+- [ ] Sortir les codes joueurs du depot (`players.seed.ts`)
+- [ ] Gerer les egalites au classement (rang partage ou critere de departage)
+- [ ] Seed : ne plus ecraser les resultats deja saisis dans les journees, et rejouer les `UnprocessedItems` de `BatchWriteItem`
+- [ ] Supprimer les residus du template Nx (`packages/shop/*`, `packages/api/products`, `product.model.ts`, `nx-welcome.ts`, dependances `axios` / React inutilisees)
+- [ ] Tests d'integration des autres routes Express (controles d'acces deja couverts par `app.spec.ts`)

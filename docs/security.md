@@ -8,11 +8,10 @@ connus), pas à l'échelle d'une exposition publique.
 
 ## En bref
 
-L'app n'a pas de vraie authentification (un code statique par joueur, voir
-`docs/backend.md`), et sa plus grosse faille concrète est que la route
-d'enregistrement des résultats (`/admin`) n'a **aucune** protection, pas même
-ce code — n'importe qui avec l'URL peut fausser le classement de tout le
-monde. Le reste des protections en place (verrouillage des règles métier
+L'app n'a pas de vraie authentification : un code statique par joueur, et un
+code admin partagé pour saisir les résultats (voir `docs/backend.md`). Toutes
+les routes qui écrivent, ou qui exposent les pronostics d'un joueur, exigent
+l'un de ces codes. Le reste des protections en place (verrouillage des règles métier
 côté serveur, throttling API Gateway, buckets S3 privés derrière CloudFront,
 chiffrement DynamoDB par défaut) est correct pour le contexte, mais il manque
 des filets bon marché : headers de sécurité HTTP, scan automatique des
@@ -28,6 +27,8 @@ dépendances vulnérables, et CORS toujours grand ouvert.
   le retire systématiquement) et a une entropie correcte : 11 caractères
   alphanumériques (ex. `PD682446BA0`), soit largement assez pour résister à
   une tentative de devinette manuelle — ce n'est pas le maillon faible.
+  Attention toutefois : les codes sont versionnés en clair dans
+  `apps/back-oh-rugby/src/data/players.seed.ts` (voir faille n°4 ci-dessous).
 - **Throttling global** (API Gateway 15 req/s, burst 40, + `reserved_concurrent_executions`
   Lambda à 10) contre un script qui boucle ou un pic accidentel — voir
   `docs/infra.md`.
@@ -55,17 +56,12 @@ dépendances vulnérables, et CORS toujours grand ouvert.
 
 ### Priorité haute — gros risque, effort minime
 
-**1. `PUT /api/matches/:matchId/result` (`/admin`) sans aucune protection.**
-Contrairement à `PUT /api/predictions/:matchId` (qui exige le code du
-joueur), cette route ne vérifie rien : ni code, ni origine, ni rien.
-N'importe qui connaissant l'URL de l'API peut enregistrer un faux résultat
-de match, ce qui fausse le score et le classement de **tous** les joueurs, pas
-seulement du tricheur. C'est la faille la plus visible du projet parce que
-c'est la seule qui permet à un tiers d'affecter les autres, plutôt que de
-seulement se faire du tort à lui-même.
-→ _Piste_ : exiger un code dédié (`ADMIN_CODE`, variable d'env Lambda),
-vérifié comme le code joueur — même mécanisme, même niveau de garantie
-("frein", pas authentification forte), coût d'implémentation minime.
+**1. ~~`PUT /api/matches/:matchId/result` (`/admin`) sans aucune protection~~ — corrigé.**
+La route exige désormais le code admin (`X-Admin-Code`, comparé à
+`ADMIN_CODE` sur la Lambda, refus total si la variable est absente), et
+`GET /api/predictions` exige le code du joueur concerné (on ne peut plus lire
+les pronostics d'un autre avant la deadline). Reste un code admin unique et
+partagé, sans journal de qui a modifié quoi.
 
 **2. Aucun header de sécurité HTTP sur les réponses de l'API.**
 Express ne pose aujourd'hui ni `X-Content-Type-Options`, ni
@@ -86,22 +82,30 @@ signalée automatiquement — il faudrait la découvrir par hasard.
 → _Piste_ : un fichier `.github/dependabot.yml` (alertes + PR de mise à jour
 automatiques) — configuration pure, aucun coût d'exécution CI.
 
+**4. Les codes d'accès joueurs sont en clair dans le dépôt Git.**
+`players.seed.ts` contient le code de chaque joueur réel, utilisé par le seed.
+Toute personne ayant accès au dépôt (ou à son historique) peut donc jouer à
+la place de n'importe qui. Le risque dépend de la visibilité du dépôt.
+→ _Piste_ : lire les codes depuis une variable d'environnement ou un secret
+GitHub au moment du seed, puis changer les codes en base (les anciens
+restent dans l'historique Git).
+
 ### Priorité moyenne
 
-**4. CloudFront ne renvoie aucun header de sécurité sur le frontend** (CSP,
+**5. CloudFront ne renvoie aucun header de sécurité sur le frontend** (CSP,
 HSTS, X-Frame-Options) — même raisonnement que le point 2, mais côté
 distribution statique plutôt que côté API.
 → _Piste_ : attacher la policy managée AWS `Managed-SecurityHeadersPolicy` à
 la distribution CloudFront (`aws_cloudfront_response_headers_policy`),
 zéro maintenance.
 
-**5. `/api/auth/verify` n'a pas de throttle dédié**, seulement le throttle
+**6. `/api/auth/verify` n'a pas de throttle dédié**, seulement le throttle
 global de l'API (point commun avec toutes les autres routes). L'entropie du
 code (~57 bits) rend un brute-force pratiquement infaisable même sans ça,
 mais un throttle spécifique et plus strict sur cette route précise serait une
 ceinture-bretelles à coût nul.
 
-**6. CORS toujours ouvert** (`ALLOWED_ORIGINS` non défini) et **clés IAM
+**7. CORS toujours ouvert** (`ALLOWED_ORIGINS` non défini) et **clés IAM
 statiques pour l'authentification CI→AWS** plutôt qu'OIDC — déjà documentés
 en détail dans `docs/infra.md` et `docs/backend.md`, pas de nouveauté ici,
 simple rappel de leur présence dans le paysage sécurité global.

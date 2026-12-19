@@ -1,27 +1,15 @@
 import {
   Match,
   Matchday,
-  MatchdayStatus,
   MatchOutcome,
   Player,
   Prediction,
   RankingEntry,
 } from '@org/models';
 
-export function getMatchdayStatus(matchday: Matchday): MatchdayStatus {
-  const now = new Date();
-  const matchDate = new Date(matchday.date);
-  const monday = new Date(matchDate);
-  monday.setDate(matchDate.getDate() - ((matchDate.getDay() + 6) % 7));
-  monday.setHours(0, 0, 0, 0);
-
-  const saturdayDeadline = new Date(monday);
-  saturdayDeadline.setDate(monday.getDate() + 5);
-  saturdayDeadline.setHours(14, 0, 0, 0);
-
-  if (now < monday) return MatchdayStatus.UPCOMING;
-  return now < saturdayDeadline ? MatchdayStatus.ACTIVE : MatchdayStatus.LOCKED;
-}
+// The prediction window (Monday 00:00 → Saturday 14:00, French time) lives in
+// @org/models so the frontend uses the exact same rule.
+export { getMatchdayStatus } from '@org/models';
 
 export function findMatch(
   matchdays: Matchday[],

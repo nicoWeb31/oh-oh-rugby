@@ -1,6 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Match, MatchdayStatus, MatchOutcome } from '@org/models';
+import { AdminService } from '../../services/admin.service';
 import { MatchdayService } from '../../services/matchday.service';
 import { FormatDatePipe } from '../../pipes/format-date.pipe';
 import { TeamLogoPipe } from '../../pipes/team-logo.pipe';
@@ -13,7 +15,7 @@ interface Draft {
 
 @Component({
   selector: 'oh-rugby-admin',
-  imports: [RouterLink, FormatDatePipe, TeamLogoPipe],
+  imports: [FormsModule, RouterLink, FormatDatePipe, TeamLogoPipe],
   template: `
     <div class="admin-page">
       <div class="page-header">
@@ -21,94 +23,124 @@ interface Draft {
         <span class="label">ADMIN — RÉSULTATS</span>
       </div>
 
-      @if (matchdaysToShow().length === 0) {
-        <p class="empty">Aucune journée en cours ou terminée pour l'instant.</p>
-      }
-
-      @for (matchday of matchdaysToShow(); track matchday.id) {
-        <section class="matchday-block">
-          <div class="matchday-title">
-            <span>{{ matchday.label }}</span>
-            <span class="date">{{ matchday.date | formatDate }}</span>
-          </div>
-
-          @for (match of matchday.matches; track match.id) {
-            <div class="match-row">
-              <div class="teams">
-                <span class="team home">
-                  {{ match.homeTeam }}
-                  <img
-                    class="team-logo"
-                    [src]="match.homeTeam | teamLogo"
-                    [alt]="match.homeTeam"
-                  />
-                </span>
-                <span class="vs">VS</span>
-                <span class="team away">
-                  <img
-                    class="team-logo"
-                    [src]="match.awayTeam | teamLogo"
-                    [alt]="match.awayTeam"
-                  />
-                  {{ match.awayTeam }}
-                </span>
-              </div>
-
-              <div class="outcome-btns">
-                <button
-                  class="outcome-btn"
-                  [class.selected]="draft(match.id).outcome === MO.HOME"
-                  (click)="setOutcome(match.id, MO.HOME)"
-                >
-                  DOM
-                </button>
-                <button
-                  class="outcome-btn draw"
-                  [class.selected]="draft(match.id).outcome === MO.DRAW"
-                  (click)="setOutcome(match.id, MO.DRAW)"
-                >
-                  NUL
-                </button>
-                <button
-                  class="outcome-btn"
-                  [class.selected]="draft(match.id).outcome === MO.AWAY"
-                  (click)="setOutcome(match.id, MO.AWAY)"
-                >
-                  EXT
-                </button>
-              </div>
-
-              <div class="bonus-row">
-                <label class="bonus-check">
-                  <input
-                    type="checkbox"
-                    [checked]="draft(match.id).offensiveBonusAwarded"
-                    (change)="toggleBonus(match.id, 'off')"
-                  />
-                  B.OFF
-                </label>
-                <label class="bonus-check">
-                  <input
-                    type="checkbox"
-                    [checked]="draft(match.id).defensiveBonusAwarded"
-                    (change)="toggleBonus(match.id, 'def')"
-                  />
-                  B.DEF
-                </label>
-                <button
-                  class="btn-save"
-                  [disabled]="!draft(match.id).outcome"
-                  (click)="submit(match)"
-                >
-                  {{ match.result ? 'MODIFIER' : 'VALIDER' }}
-                </button>
-                @if (savedId() === match.id) {
-                  <span class="saved-hint">✓</span>
-                }
-              </div>
-            </div>
+      @if (!admin.code()) {
+        <div class="admin-login">
+          <p class="hint">Entre le code admin pour saisir les résultats.</p>
+          <input
+            type="password"
+            class="code-input"
+            placeholder="Code admin"
+            autocomplete="current-password"
+            [(ngModel)]="codeInput"
+            (keyup.enter)="login()"
+          />
+          <button
+            class="btn-save"
+            [disabled]="!codeInput.trim() || loggingIn()"
+            (click)="login()"
+          >
+            {{ loggingIn() ? '...' : 'ENTRER' }}
+          </button>
+          @if (loginError()) {
+            <p class="error">{{ loginError() }}</p>
           }
-        </section>
+        </div>
+      } @else {
+        @if (saveError()) {
+          <p class="error">{{ saveError() }}</p>
+        }
+
+        @if (matchdaysToShow().length === 0) {
+          <p class="empty">
+            Aucune journée en cours ou terminée pour l'instant.
+          </p>
+        }
+
+        @for (matchday of matchdaysToShow(); track matchday.id) {
+          <section class="matchday-block">
+            <div class="matchday-title">
+              <span>{{ matchday.label }}</span>
+              <span class="date">{{ matchday.date | formatDate }}</span>
+            </div>
+
+            @for (match of matchday.matches; track match.id) {
+              <div class="match-row">
+                <div class="teams">
+                  <span class="team home">
+                    {{ match.homeTeam }}
+                    <img
+                      class="team-logo"
+                      [src]="match.homeTeam | teamLogo"
+                      [alt]="match.homeTeam"
+                    />
+                  </span>
+                  <span class="vs">VS</span>
+                  <span class="team away">
+                    <img
+                      class="team-logo"
+                      [src]="match.awayTeam | teamLogo"
+                      [alt]="match.awayTeam"
+                    />
+                    {{ match.awayTeam }}
+                  </span>
+                </div>
+
+                <div class="outcome-btns">
+                  <button
+                    class="outcome-btn"
+                    [class.selected]="draft(match.id).outcome === MO.HOME"
+                    (click)="setOutcome(match.id, MO.HOME)"
+                  >
+                    DOM
+                  </button>
+                  <button
+                    class="outcome-btn draw"
+                    [class.selected]="draft(match.id).outcome === MO.DRAW"
+                    (click)="setOutcome(match.id, MO.DRAW)"
+                  >
+                    NUL
+                  </button>
+                  <button
+                    class="outcome-btn"
+                    [class.selected]="draft(match.id).outcome === MO.AWAY"
+                    (click)="setOutcome(match.id, MO.AWAY)"
+                  >
+                    EXT
+                  </button>
+                </div>
+
+                <div class="bonus-row">
+                  <label class="bonus-check">
+                    <input
+                      type="checkbox"
+                      [checked]="draft(match.id).offensiveBonusAwarded"
+                      (change)="toggleBonus(match.id, 'off')"
+                    />
+                    B.OFF
+                  </label>
+                  <label class="bonus-check">
+                    <input
+                      type="checkbox"
+                      [checked]="draft(match.id).defensiveBonusAwarded"
+                      (change)="toggleBonus(match.id, 'def')"
+                    />
+                    B.DEF
+                  </label>
+                  <button
+                    class="btn-save"
+                    [disabled]="!draft(match.id).outcome"
+                    (click)="submit(match)"
+                  >
+                    {{ match.result ? 'MODIFIER' : 'VALIDER' }}
+                  </button>
+                  @if (savedId() === match.id) {
+                    <span class="saved-hint">✓</span>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        }
       }
     </div>
   `,
@@ -153,19 +185,29 @@ interface Draft {
         flex-direction: column;
         gap: 0.5rem;
       }
+      /* Thick gold rule + extra space so each matchday reads as its own
+         section when scrolling through several of them. */
+      .matchday-block + .matchday-block {
+        margin-top: 1.5rem;
+        padding-top: 2rem;
+        border-top: 4px solid var(--gold);
+      }
+      /* Gold header band (scoreboard style) rather than plain gold text. */
       .matchday-title {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
-        font-size: 0.9rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--gold);
+        color: var(--bg);
+        font-size: 1.1rem;
         font-weight: 900;
-        letter-spacing: 2px;
-        color: var(--gold);
+        letter-spacing: 3px;
       }
       .matchday-title .date {
-        font-size: 0.65rem;
-        color: var(--muted);
-        font-weight: 400;
+        font-size: 0.7rem;
+        color: var(--bg);
+        font-weight: 700;
         letter-spacing: 1px;
       }
 
@@ -278,12 +320,45 @@ interface Draft {
         color: var(--gold);
         font-weight: 900;
       }
+      .admin-login {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        max-width: 320px;
+        margin: 0 auto;
+        width: 100%;
+        text-align: center;
+      }
+      .hint {
+        font-size: 0.75rem;
+        color: var(--muted);
+      }
+      .code-input {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border);
+        padding: 0.6rem;
+        font-size: 0.9rem;
+        font-family: inherit;
+        text-align: center;
+      }
+      .error {
+        color: var(--red);
+        font-size: 0.75rem;
+        letter-spacing: 1px;
+      }
     `,
   ],
 })
 export class AdminComponent {
   private readonly matchdayService = inject(MatchdayService);
+  readonly admin = inject(AdminService);
   readonly MO = MatchOutcome;
+
+  codeInput = '';
+  loggingIn = signal(false);
+  loginError = signal<string | null>(null);
+  saveError = signal<string | null>(null);
 
   private readonly drafts = signal<Record<string, Draft>>({});
   savedId = signal<string | null>(null);
@@ -328,6 +403,22 @@ export class AdminComponent {
     });
   }
 
+  login(): void {
+    const code = this.codeInput.trim();
+    if (!code) return;
+    this.loggingIn.set(true);
+    this.loginError.set(null);
+    this.admin.login(code, (success) => {
+      this.loggingIn.set(false);
+      if (!success) {
+        this.loginError.set('Code admin invalide.');
+        return;
+      }
+      this.codeInput = '';
+      this.saveError.set(null);
+    });
+  }
+
   submit(match: Match): void {
     const { outcome, offensiveBonusAwarded, defensiveBonusAwarded } =
       this.draft(match.id);
@@ -336,7 +427,13 @@ export class AdminComponent {
       match.id,
       { outcome, offensiveBonusAwarded, defensiveBonusAwarded },
       (success) => {
-        if (!success) return;
+        if (!success) {
+          // A 401 also logs the admin out (see MatchdayService), which brings
+          // the code form back.
+          this.saveError.set('Le résultat n’a pas pu être enregistré.');
+          return;
+        }
+        this.saveError.set(null);
         this.savedId.set(match.id);
         setTimeout(() => this.savedId.set(null), 2000);
       },

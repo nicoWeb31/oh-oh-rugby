@@ -79,6 +79,7 @@ L'infrastructure (DynamoDB, Lambda, API Gateway, S3, CloudFront) est gérée par
 | `PUT`   | `/api/matches/:matchId/result`                    |
 | `GET`   | `/api/ranking?competitionId=comp1`                |
 | `GET`   | `/api/ranking?competitionId=comp1&matchdayId=md5` |
+| `GET`   | `/api/stats?competitionId=comp1`                  |
 
 Détail de chaque route dans `SPEC.md` ("Endpoints actuellement disponibles").
 

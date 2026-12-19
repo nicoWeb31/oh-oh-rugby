@@ -34,6 +34,7 @@ vi.mock('./repositories/competition.repository', () => ({
 }));
 
 import { createApp } from './app';
+import * as competitionRepository from './repositories/competition.repository';
 
 const RESULT = {
   outcome: MatchOutcome.HOME,
@@ -61,7 +62,31 @@ describe('GET /api/health', () => {
   it('returns the app version', async () => {
     const response = await request(createApp()).get('/api/health');
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: 'ok', version: '0.1.1' });
+    expect(response.body).toEqual({ status: 'ok', version: '0.2.0' });
+  });
+});
+
+describe('GET /api/stats', () => {
+  it('requires a competitionId', async () => {
+    const response = await request(createApp()).get('/api/stats');
+    expect(response.status).toBe(400);
+  });
+
+  it('returns one stats entry per player', async () => {
+    vi.mocked(competitionRepository.getCompetition).mockResolvedValueOnce({
+      id: 'comp1',
+      name: 'Top 14',
+      season: '2026-2027',
+      matchdayIds: [],
+      status: 'active',
+    });
+    const response = await request(createApp()).get(
+      '/api/stats?competitionId=comp1',
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual([
+      expect.objectContaining({ playerId: 'p1', predictedMatches: 0 }),
+    ]);
   });
 });
 

@@ -1,8 +1,15 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Matchday, MatchdayStatus } from '@org/models';
+import { Matchday, MatchdayStatus, PlayerStats } from '@org/models';
 import { MatchdayService } from '../../services/matchday.service';
 import { RankingService } from '../../services/ranking.service';
+
+interface StatCard {
+  icon: string;
+  title: string;
+  hint: string;
+  lines: { name: string; value: string }[];
+}
 
 @Component({
   selector: 'oh-rugby-ranking',
@@ -62,6 +69,31 @@ import { RankingService } from '../../services/ranking.service';
           }
         </tbody>
       </table>
+
+      @if (tab() === 'global' && statCards().length) {
+        <section class="stats">
+          <h3>LES STATS</h3>
+          <div class="stat-grid">
+            @for (card of statCards(); track card.title) {
+              <div class="stat-card">
+                <div class="stat-title">
+                  <span class="stat-icon">{{ card.icon }}</span>
+                  {{ card.title }}
+                </div>
+                <p class="stat-hint">{{ card.hint }}</p>
+                <ol>
+                  @for (line of card.lines; track line.name) {
+                    <li>
+                      <span class="stat-name">{{ line.name }}</span>
+                      <span class="stat-value">{{ line.value }}</span>
+                    </li>
+                  }
+                </ol>
+              </div>
+            }
+          </div>
+        </section>
+      }
     </div>
   `,
   styles: [
@@ -166,6 +198,70 @@ import { RankingService } from '../../services/ranking.service';
       .leaderboard tr.top1 .points {
         font-size: 2.2rem;
       }
+
+      .stats {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        margin-top: 1rem;
+      }
+      h3 {
+        font-size: 0.75rem;
+        letter-spacing: 4px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 0.75rem;
+      }
+      .stat-card {
+        background: var(--bg2);
+        border: 1px solid var(--border);
+        padding: 0.75rem 0.9rem;
+      }
+      .stat-title {
+        font-size: 0.7rem;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: var(--gold);
+      }
+      .stat-icon {
+        margin-right: 0.3rem;
+      }
+      .stat-hint {
+        font-size: 0.65rem;
+        color: var(--muted);
+        margin: 0.15rem 0 0.5rem;
+      }
+      .stat-card ol {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+      .stat-card li {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        font-size: 0.8rem;
+      }
+      .stat-card li:first-child {
+        font-weight: 700;
+      }
+      .stat-name {
+        text-transform: uppercase;
+        letter-spacing: 1px;
+      }
+      .stat-value {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .stat-card li:first-child .stat-value {
+        color: var(--text);
+      }
     `,
   ],
 })
@@ -189,6 +285,82 @@ export class RankingComponent {
     }
     return this.rankingService.getForMatchday(this.tab());
   });
+
+  // Top 3 of each fun stat; players with nothing to show are left out.
+  statCards = computed<StatCard[]>(() => {
+    const stats = this.rankingService.stats();
+    const top = (
+      eligible: (entry: PlayerStats) => boolean,
+      score: (entry: PlayerStats) => number,
+      label: (entry: PlayerStats) => string,
+    ) =>
+      stats
+        .filter(eligible)
+        .sort((first, second) => score(second) - score(first))
+        .slice(0, 3)
+        .map((entry) => ({ name: entry.displayName, value: label(entry) }));
+    const accuracy = (entry: PlayerStats) =>
+      entry.correctOutcomes / entry.predictedMatches;
+
+    return [
+      {
+        icon: '🎯',
+        title: 'PRÉCISION',
+        hint: 'Issues trouvées',
+        lines: top(
+          (entry) => entry.predictedMatches > 0,
+          accuracy,
+          (entry) =>
+            `${Math.round(accuracy(entry) * 100)} % (${entry.correctOutcomes}/${entry.predictedMatches})`,
+        ),
+      },
+      {
+        icon: '⚡',
+        title: 'ROI DES BONUS',
+        hint: 'Points gagnés grâce aux bonus',
+        lines: top(
+          (entry) => entry.bonusPoints > 0,
+          (entry) => entry.bonusPoints,
+          (entry) => `${entry.bonusPoints} PTS`,
+        ),
+      },
+      {
+        icon: '👑',
+        title: 'ROI DES JOURNÉES',
+        hint: 'Journées terminées en tête',
+        lines: top(
+          (entry) => entry.matchdayWins > 0,
+          (entry) => entry.matchdayWins,
+          (entry) => `${entry.matchdayWins}×`,
+        ),
+      },
+      {
+        icon: '🔥',
+        title: 'MEILLEURE JOURNÉE',
+        hint: 'Plus gros score sur une journée',
+        lines: top(
+          (entry) => (entry.bestMatchday?.points ?? 0) > 0,
+          (entry) => entry.bestMatchday?.points ?? 0,
+          (entry) =>
+            `${entry.bestMatchday?.points} PTS · ${entry.bestMatchday?.label}`,
+        ),
+      },
+      {
+        icon: '🤝',
+        title: 'SPÉCIALISTE DU NUL',
+        hint: 'Matchs nuls bien vus',
+        lines: top(
+          (entry) => entry.correctDraws > 0,
+          (entry) => entry.correctDraws,
+          (entry) => `${entry.correctDraws}`,
+        ),
+      },
+    ].filter((card) => card.lines.length > 0);
+  });
+
+  constructor() {
+    this.rankingService.loadStats();
+  }
 
   selectTab(matchdayId: string): void {
     this.tab.set(matchdayId);

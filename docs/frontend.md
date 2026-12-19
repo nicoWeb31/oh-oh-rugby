@@ -93,6 +93,10 @@ Avant la mise en commun, le front calculait dans le fuseau du navigateur et le b
 
 Le frontend l'utilise pour afficher "MON TOTAL J{n}" sans aller-retour réseau supplémentaire ; le classement affiché sur `/ranking` vient du backend (source de vérité). Le barème n'existe qu'à un seul endroit : il ne peut plus diverger entre front et back (ce qui avait causé le bug du commit `5a12302`).
 
+### Stats sous le classement général
+
+Sous le tableau de l'onglet **GÉNÉRAL**, la page `/ranking` affiche une section « LES STATS » en second plan : cartes **Précision**, **Roi des bonus**, **Roi des journées**, **Meilleure journée** et **Spécialiste du nul**, chacune avec son top 3. Les chiffres viennent de `GET /api/stats` (calculés côté API, qui seule a accès aux pronostics de tous les joueurs ; voir `docs/backend.md`), chargés à l'ouverture de la page par `RankingService.loadStats()`. Le composant ne fait que trier et formater. Un joueur sans rien à montrer dans une carte n'y apparaît pas, et une carte vide est masquée. Toute la section est donc absente tant qu'aucun résultat n'a été saisi.
+
 ### Page `/admin` — saisie des résultats
 
 Ajoutée par le commit `12a10a0` pour débloquer toute la boucle pronostic → score → classement, restée inerte jusque-là faute d'un endroit où saisir `Match.result`. Réutilise volontairement le même pattern visuel que `MatchdayComponent` (boutons DOM/NUL/EXT, cases à cocher bonus) pour ne pas réinventer un second style d'interaction. Protégée par le code admin (voir section Authentification), et un signal local `savedId` affiche une coche ✓ pendant 2 secondes après une sauvegarde réussie — corrigé une fois (commit `245a821`) pour que la coche ne s'affiche qu'après confirmation réelle du serveur (`onDone(success)` dans le callback de `subscribe`), pas de façon optimiste dès l'envoi de la requête.

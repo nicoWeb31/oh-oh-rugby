@@ -6,6 +6,7 @@ import {
   getMatchdayStatus,
   MatchdayStatus,
   MatchOutcome,
+  Player,
   Prediction,
 } from '@org/models';
 import * as competitionRepository from './repositories/competition.repository';
@@ -13,6 +14,7 @@ import * as matchdayRepository from './repositories/matchday.repository';
 import * as playerRepository from './repositories/player.repository';
 import * as predictionRepository from './repositories/prediction.repository';
 import { buildRanking } from './domain/scoring';
+import { buildPlayerStats } from './domain/stats';
 import { matchdayIdFromMatchId } from './dynamodb/keys';
 
 function requireString(value: unknown): string | undefined {
@@ -35,6 +37,22 @@ function isAdminCode(code: unknown): boolean {
     Boolean(expected) &&
     typeof code === 'string' &&
     safeEqual(code, expected as string)
+  );
+}
+
+async function loadPredictionsByPlayer(
+  players: Player[],
+): Promise<Map<string, Prediction[]>> {
+  return new Map(
+    await Promise.all(
+      players.map(
+        async (player) =>
+          [
+            player.id,
+            await predictionRepository.getPredictionsByPlayer(player.id),
+          ] as const,
+      ),
+    ),
   );
 }
 
@@ -341,18 +359,40 @@ export function createApp() {
         matchdaysToScore = [matchday];
       }
 
-      const predictionsByPlayer = new Map(
-        await Promise.all(
-          players.map(
-            async (player) =>
-              [
-                player.id,
-                await predictionRepository.getPredictionsByPlayer(player.id),
-              ] as const,
-          ),
-        ),
-      );
+      const predictionsByPlayer = await loadPredictionsByPlayer(players);
       res.json(buildRanking(players, matchdaysToScore, predictionsByPlayer));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Aggregated over matches that already have a result, so no prediction on
+  // an open matchday can be inferred from it.
+  app.get('/api/stats', async (req, res, next) => {
+    try {
+      const competitionId =
+        typeof req.query.competitionId === 'string'
+          ? req.query.competitionId
+          : undefined;
+      if (!competitionId) {
+        res
+          .status(400)
+          .json({ message: 'Le paramètre competitionId est requis.' });
+        return;
+      }
+      const competition =
+        await competitionRepository.getCompetition(competitionId);
+      if (!competition) {
+        res.status(404).json({ message: 'Competition introuvable.' });
+        return;
+      }
+
+      const players = await playerRepository.listPlayers();
+      const matchdays = await matchdayRepository.getMatchdaysByIds(
+        competition.matchdayIds,
+      );
+      const predictionsByPlayer = await loadPredictionsByPlayer(players);
+      res.json(buildPlayerStats(players, matchdays, predictionsByPlayer));
     } catch (error) {
       next(error);
     }
